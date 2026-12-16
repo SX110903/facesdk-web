@@ -1,0 +1,84 @@
+# Arquitectura de Tai web
+
+Tai web es la versión para navegador de [Tai](https://github.com/SX110903/facesdk). Lee una captura de la Ficha Gubernamental del MDC de GTAHUB y prepara los cuatro mensajes del reconocimiento facial (/me, /do, /me, /do), el Informe Técnico TI y, si hace falta, la Solicitud de Orden de Busca y Captura. Hace lo mismo que la app de escritorio, con los mismos textos y documentos, sin instalar nada.
+
+## Objetivos
+
+- Todas las funciones de la app de escritorio: lectura de la ficha, campos editables con los dudosos resaltados, los cuatro mensajes con su contador y su botón Copiar, la plantilla (programa y alcance), el Informe TI (copiar como imagen, PDF, ver y editar, cambiar la foto), la Solicitud de Busca y Captura (causa, fiscal, hechos, Código Penal, pruebas, los dos PDF), Nuevo documento, los atajos de teclado, el tema oscuro e «Informar de un problema».
+- Un OCR más fiable que el de escritorio con capturas reales, y rápido: menos de 1 s desde que se pega la captura hasta tener los campos, medido en un PC normal con el motor ya cargado.
+- Que pegar los roles cueste lo mínimo: una tecla copia el mensaje siguiente.
+
+## Lo que no hace
+
+- No sube las capturas a ningún servidor. Todo se procesa en el navegador; Vercel solo sirve archivos estáticos.
+- No escribe en el juego. El navegador solo puede dejar el texto en el portapapeles.
+- No se instala ni se actualiza: siempre se sirve la última versión.
+- No hace reconocimiento facial. FaceSDK es solo el nombre del programa dentro del rol.
+
+## Pila
+
+Vite, React y TypeScript, publicado como web estática en Vercel. Vitest para los tests. El OCR corre en un Web Worker para no bloquear la página. No hay backend.
+
+## Estructura
+
+```
+src/core/       Port de Tai.Core: modelo de OCR, lectura de la ficha, mensajes, textos de los documentos y Código Penal. Sin DOM.
+src/ocr/        Imagen y OCR en el navegador: decodificar, localizar la ficha, preparar, componer, reconocer.
+src/app/        Estado de la página (port de los ViewModels), ajustes y diagnóstico. Sin React.
+src/documents/  Las hojas del Informe TI y de la Solicitud, y su exportación a PNG, PDF y portapapeles.
+src/ui/         Componentes de React que enlazan con src/app.
+bench/          Fichas generadas con datos inventados y el banco de pruebas del OCR.
+```
+
+Los nombres del código están en inglés, salvo *ficha*. Los textos de la interfaz están en español.
+
+## Flujo de datos
+
+```
+imagen (pegar, arrastrar, abrir, capturar pantalla)
+  -> límites (20 MB, 40 MP, proporción 20:1) y decodificación
+  -> localizar la ficha dentro de la captura y recortarla
+  -> CaptureReader (tres pasadas, como en escritorio) + relectura de campos
+  -> FichaReading: ficha, notas y de dónde salió cada valor
+  -> la página: campos editables, trozo ampliado junto a cada campo dudoso
+  -> RoleGenerator -> 4 mensajes -> portapapeles
+  -> Informe TI y Solicitud -> PNG, PDF, portapapeles
+```
+
+## OCR
+
+El lector de la ficha (`FichaReader`, `CaptureReader`, `RowStitcher`) se porta tal cual con sus tests: trabaja con la geometría de las palabras, no con el orden del texto, y no depende del motor. Lo nuevo está alrededor:
+
+1. **Localizar la ficha.** La barra amarilla de «Ficha Gubernamental» marca el ancho y la posición de la ficha. Si aparece, la captura se recorta a la ficha, así que vale una captura de pantalla completa. Si no aparece, se lee la imagen entera.
+2. **Escala según el tamaño real.** En vez de ampliar siempre al doble, la ficha se lleva a un ancho de referencia, con límites. Una captura 4K deja de ser lenta y una pequeña se amplía lo que necesita.
+3. **Relectura de campos.** El código se vuelve a leer en su recuadro como una sola línea, solo con `#`, mayúsculas y dígitos. Los números dudosos, solo con dígitos. Cuando dos lecturas no coinciden, el campo queda marcado.
+4. **De dónde salió cada valor.** `FichaReading` guarda el recuadro de cada valor. La página lo usa para enseñar el trozo de captura ampliado junto al campo.
+5. **Motor elegido por medidas.** Se comparan Tesseract (el mismo motor y modelo `spa` que en escritorio, en WebAssembly) y PaddleOCR (ONNX Runtime Web) con el banco de pruebas: fichas generadas a varias escalas, con compresión JPEG y sobre fondo de juego, y las capturas reales de `capturas-reales/`, que no se suben al repositorio. Se queda el que acierte más campos en menos tiempo.
+6. **Precarga.** El worker y el modelo se cargan al abrir la página, sin bloquearla, y se guardan en la caché del navegador. Los archivos del motor se sirven desde la propia web, sin CDN.
+
+## Página
+
+Una sola pantalla. A la izquierda, la captura (pegar con Ctrl+V, arrastrar, Abrir…, Capturar pantalla) y sobre ella los recuadros de lo leído. A la derecha, los campos. Debajo, los cuatro mensajes y «Copiar siguiente» (Espacio), que copia el 1, luego el 2, el 3 y el 4 y enseña por cuál va. Después, la tarjeta del Informe TI y la casilla de Busca y Captura.
+
+«Capturar pantalla» usa `getDisplayMedia`: se elige la ventana del juego, se toma un fotograma y se corta la emisión enseguida.
+
+Atajos: Ctrl+V pegar, Ctrl+1 a Ctrl+4 copiar cada mensaje, Ctrl+5 copiar el informe, Ctrl+N nuevo documento, Espacio copiar el siguiente (fuera de los campos de texto).
+
+Los ajustes que en escritorio van en `ajustes.json` (programa, alcance, agente, solicitante, fiscal, tribunal, lugar de firma) se guardan en `localStorage`.
+
+## Documentos
+
+Las hojas del Informe TI y de la Solicitud se dibujan en HTML y CSS con las mismas medidas, fuentes (Caveat para la firma) y sello que la app de escritorio. Se exportan a PNG dibujándolas en un canvas, a PDF de una página con esa imagen, y al portapapeles como imagen con `ClipboardItem`.
+
+## Privacidad y seguridad
+
+- Las capturas no salen del navegador y no se guardan.
+- Sin analítica ni cookies.
+- Cabeceras de seguridad en `vercel.json`: CSP que solo permite la propia web (más `wasm-unsafe-eval` y `blob:` para el worker), `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy`.
+- Todo texto que entra en un mensaje pasa por `ChatText.clean`, como en escritorio, para que no pueda colar un salto de línea.
+
+## Decisiones
+
+- **Web estática, sin servidor de OCR.** Un servidor añadiría latencia, coste y la obligación de tratar capturas ajenas. En el navegador la captura no viaja.
+- **Vite y no Next.js.** No hay rutas ni renderizado en servidor; una página estática carga antes y se despliega igual en Vercel.
+- **Port fiel del núcleo antes que reescribirlo.** El lector de escritorio está probado con capturas reales. Sus tests se portan para que la web lea igual o mejor, nunca peor.
