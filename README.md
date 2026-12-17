@@ -2,7 +2,7 @@
 
 Tai lee una captura de la Ficha Gubernamental del MDC de GTAHUB y escribe los cuatro mensajes del reconocimiento facial con FaceSDK (/me, /do, /me, /do), listos para pegar en el chat. También prepara el Informe Técnico TI y, si el caso lo requiere, la Solicitud de Orden de Busca y Captura para entregarlos juntos.
 
-Es la versión web de [Tai](https://github.com/SX110903/facesdk): hace lo mismo desde el navegador, sin instalar nada. La captura se lee en tu equipo, dentro del navegador, y no se sube a ningún sitio. Tai no hace reconocimiento facial ni analiza rostros: FaceSDK es solo el nombre del programa dentro del rol. No es una herramienta oficial de GTAHUB.
+Es la versión web de [Tai](https://github.com/SX110903/facesdk), en https://facesdk-web.vercel.app: hace lo mismo desde el navegador, sin instalar nada. La captura se lee en tu equipo, dentro del navegador, y no se sube a ningún sitio. Tai no hace reconocimiento facial ni analiza rostros: FaceSDK es solo el nombre del programa dentro del rol. No es una herramienta oficial de GTAHUB.
 
 ![Ficha Gubernamental de ejemplo con datos inventados](docs/img/ficha-ejemplo.png)
 
@@ -75,7 +75,7 @@ Usa «Nuevo documento» para pasar al caso siguiente. Tai conserva tus datos hab
 
 Tai web está hecha para el navegador de un ordenador, con el juego en otra ventana. Se ha probado en Chrome. En Chrome y Edge, «Guardar…» deja elegir el nombre y la carpeta; en los navegadores que no lo permiten, los archivos van a la carpeta de descargas.
 
-La primera vez la página descarga el lector de texto, unos 14 MB, y enseña el progreso. Después queda guardado en el navegador y las siguientes visitas leen desde el primer momento.
+La primera vez la página descarga el lector de texto, unos 15 MB, y enseña el progreso. Después queda guardado en el navegador y las siguientes visitas leen desde el primer momento.
 
 ## Si Tai no lee la captura
 

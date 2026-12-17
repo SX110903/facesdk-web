@@ -60,7 +60,7 @@ El lector de la ficha (`FichaReader`, `CaptureReader`, `RowStitcher`) se porta t
    | Tesseract | 1766/1809 (97,6 %) | 9 | 148 | 270 ms |
    | PaddleOCR | 1802/1809 (99,6 %) | 2 | 28 | 180 ms (Node) / 330 ms (Chrome, 4 hilos) |
 
-   Tesseract confundía letras del código entre sí (la G con la O, igual en la tabla que bajo la foto), y eso no hay forma de detectarlo. PaddleOCR acierta los 201 códigos. A cambio, la primera visita descarga unos 14 MB comprimidos (28 MB sin comprimir: 13 de modelos y 15 de ONNX Runtime) en vez de unos 2, y para usar varios hilos la página necesita aislamiento entre orígenes (cabeceras COOP y COEP). Sin él lee con un hilo, en algo más de un segundo.
+   Tesseract confundía letras del código entre sí (la G con la O, igual en la tabla que bajo la foto), y eso no hay forma de detectarlo. PaddleOCR acierta los 201 códigos. A cambio, la primera visita descarga unos 15 MB comprimidos (28 MB sin comprimir: 13 de modelos y 15 de ONNX Runtime) en vez de unos 2, y para usar varios hilos la página necesita aislamiento entre orígenes (cabeceras COOP y COEP). Sin él lee con un hilo, en algo más de un segundo.
 
    Esa comparación se hizo al elegir el motor. Las cifras de ahora, variante por variante, están en [bench/corpus/README.md](../bench/corpus/README.md).
 6. **Precarga.** El worker y los modelos se cargan al abrir la página, sin bloquearla, y quedan en la caché del navegador. La primera vez la página enseña cuánto falta. Todo se sirve desde la propia web, sin CDN.
