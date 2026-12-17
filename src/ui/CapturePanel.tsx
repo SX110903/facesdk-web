@@ -39,10 +39,10 @@ export function CapturePanel({ main, dragging }: { main: MainViewModel; dragging
             type="button"
             className={classes('button wide', main.captureIsPrimary && 'primary')}
             onClick={() => perform(main, main.captureScreenAsync())}
-            title="Elige la pantalla o la ventana del juego y lee la ficha en cuanto la elijas"
+            title="Elige la ventana del juego y leeré la ficha en cuanto la elijas. El juego tiene que estar en modo ventana o sin bordes."
           >
             <Icon name="crop" />
-            Capturar la pantalla
+            Capturar el juego
           </button>
         )}
         <div className="capture-row">

@@ -1,12 +1,14 @@
-import type { ScreenCapture } from '../../app/platform/screenCapture';
+import { noFrame, type ScreenCapture, wholeScreen } from '../../app/platform/screenCapture';
 
 // CaptureController todavía no está en los tipos del DOM. Solo lo tienen Chrome y Edge.
 type FocusControl = { setFocusBehavior(behavior: 'no-focus-change'): void };
 type WithController = { CaptureController?: new () => FocusControl };
+// Tampoco screen.isExtended: true con varios monitores, false con uno y sin definir si no se sabe.
+type ScreenCount = { isExtended?: boolean };
 
 /**
- * «Capturar la pantalla» con getDisplayMedia: el usuario elige la pantalla o la ventana del
- * juego, se toma un fotograma y se corta la emisión enseguida. Null si cierra el selector.
+ * «Capturar el juego» con getDisplayMedia: el usuario elige la ventana del juego, se toma un
+ * fotograma y se corta la emisión enseguida. Null si cierra el selector.
  */
 export const displayCapture: ScreenCapture = {
   async grab() {
@@ -14,7 +16,15 @@ export const displayCapture: ScreenCapture = {
     const controller = Controller ? new Controller() : undefined;
     let stream: MediaStream;
     try {
-      const options = { video: true, audio: false, controller } as DisplayMediaStreamOptions;
+      // El selector abre en las ventanas y sin la pestaña de Tai ni las pantallas enteras: con un
+      // solo monitor, la pantalla entera es Tai, que está delante mientras se elige.
+      const options = {
+        video: { displaySurface: 'window' },
+        audio: false,
+        selfBrowserSurface: 'exclude',
+        monitorTypeSurfaces: 'exclude',
+        controller,
+      } as DisplayMediaStreamOptions;
       stream = await navigator.mediaDevices.getDisplayMedia(options);
     } catch (error) {
       // Así avisan los navegadores de que se ha cerrado el selector sin elegir nada.
@@ -34,6 +44,13 @@ export const displayCapture: ScreenCapture = {
     }
 
     try {
+      // Hay navegadores que dejan elegir la pantalla entera igualmente. Con un solo monitor no se lee:
+      // saldría Tai leyéndose a sí mismo como si fuera la ficha.
+      const surface = stream.getVideoTracks()[0]?.getSettings().displaySurface;
+      if (surface === 'monitor' && (screen as ScreenCount).isExtended === false) {
+        throw failure(wholeScreen, 'Se ha elegido la pantalla entera y solo hay un monitor.');
+      }
+
       return await grabFrame(stream);
     } finally {
       for (const track of stream.getTracks()) {
@@ -43,8 +60,9 @@ export const displayCapture: ScreenCapture = {
   },
 };
 
-// Una ventana minimizada no manda fotogramas y play() no acabaría nunca: la pantalla se quedaría
-// compartida y Tai sin decir nada. Pasado este tiempo se corta y se avisa.
+// Una ventana minimizada, o un juego a pantalla completa mientras se está en el navegador, no manda
+// fotogramas y play() no acabaría nunca: la pantalla se quedaría compartida y Tai sin decir nada.
+// Pasado este tiempo se corta y se avisa.
 const firstFrameMs = 5000;
 
 async function grabFrame(stream: MediaStream): Promise<Blob> {
@@ -56,7 +74,9 @@ async function grabFrame(stream: MediaStream): Promise<Blob> {
     // Cuando play() termina ya hay fotograma y el vídeo sabe lo que mide.
     await Promise.race([
       video.play(),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('No ha llegado ninguna imagen de la pantalla.')), firstFrameMs)),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(failure(noFrame, 'No ha llegado ninguna imagen de la ventana.')), firstFrameMs),
+      ),
     ]);
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
@@ -69,4 +89,9 @@ async function grabFrame(stream: MediaStream): Promise<Blob> {
     video.pause();
     video.srcObject = null;
   }
+}
+
+// La página mira el nombre para contar qué ha pasado y qué hacer.
+function failure(name: string, message: string): Error {
+  return Object.assign(new Error(message), { name });
 }

@@ -1,20 +1,23 @@
-import type { MouseEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import type { MainViewModel } from '../app/viewModels/mainViewModel';
 import type { RoleLineViewModel } from '../app/viewModels/roleLineViewModel';
 import { classes, perform } from './binding';
 import { Icon } from './icons';
 
-// Tras copiar con el ratón, el botón suelta el foco: si no, Espacio volvería a pulsarlo en vez de
-// copiar el siguiente. Con el teclado (detail 0) el foco se queda donde está.
-function releaseAfterClick(event: MouseEvent<HTMLButtonElement>): void {
-  if (event.detail > 0) {
-    event.currentTarget.blur();
-  }
-}
-
 /** «Mensajes para el chat»: los cuatro, «Copiar siguiente» y por cuál se va. */
 export function Messages({ main }: { main: MainViewModel }) {
   const next = main.lines.find((line) => line.isNext);
+  const canCopyNext = next !== undefined && !main.isReading;
+  const row = useRef<HTMLDivElement>(null);
+
+  // Tras leer una ficha, la fila de «Copiar siguiente» a la vista: en una ventana estrecha o baja
+  // queda debajo de la ficha. Si ya se ve, no se mueve nada.
+  useEffect(() => {
+    if (main.fichasRead > 0) {
+      row.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [main.fichasRead]);
+
   return (
     <section className="messages" aria-labelledby="messages-title">
       <div className="section-head">
@@ -24,15 +27,12 @@ export function Messages({ main }: { main: MainViewModel }) {
         <p className="hint">Cópialos en orden y pégalos en el juego. También con Ctrl+1 a Ctrl+4.</p>
       </div>
 
-      <div className="copy-next">
+      <div className="copy-next" ref={row}>
         <button
           type="button"
-          className={classes('button', next !== undefined && 'primary')}
-          disabled={next === undefined}
-          onClick={(event) => {
-            releaseAfterClick(event);
-            perform(main, main.copyNext());
-          }}
+          className={classes('button', canCopyNext && 'primary')}
+          aria-disabled={!canCopyNext}
+          onClick={() => perform(main, main.copyNext())}
           aria-keyshortcuts="Space"
         >
           <Icon name="copy" />
@@ -56,6 +56,8 @@ export function Messages({ main }: { main: MainViewModel }) {
 }
 
 function MessageCard({ main, line }: { main: MainViewModel; line: RoleLineViewModel }) {
+  // Si es el siguiente pero le falta un dato, o se está leyendo otra captura, no destaca: está apagado.
+  const canCopy = line.copyCommand.canExecute();
   return (
     <article className={classes('card message', line.isNext && 'next')} aria-label={`Mensaje ${line.number}`}>
       <span className={classes('command', line.isDo && 'do')}>{line.command}</span>
@@ -66,12 +68,9 @@ function MessageCard({ main, line }: { main: MainViewModel; line: RoleLineViewMo
       <div className="message-actions">
         <button
           type="button"
-          className={classes('button copy', line.isNext && 'primary', line.justCopied && 'copied')}
-          disabled={!line.copyCommand.canExecute()}
-          onClick={(event) => {
-            releaseAfterClick(event);
-            perform(main, line.copyCommand.execute());
-          }}
+          className={classes('button copy', line.isNext && canCopy && 'primary', line.justCopied && 'copied')}
+          aria-disabled={!canCopy}
+          onClick={() => perform(main, line.copyCommand.execute())}
           title={line.shortcut}
           aria-keyshortcuts={`Control+${line.number}`}
         >

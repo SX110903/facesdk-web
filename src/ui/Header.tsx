@@ -8,9 +8,11 @@ import { Icon } from './icons';
 /** El logo, el título y los tres botones de arriba, con la plantilla debajo cuando se abre. */
 export function Header({ main }: { main: MainViewModel }) {
   // Primero se copia y luego se abre la pestaña: con la pestaña nueva delante, el portapapeles ya no deja escribir.
+  // Si no se ha copiado, no se abre: no habría nada que pegar y el aviso de la barra se quedaría detrás.
   const reportProblem = async () => {
-    await main.copyProblemReportAsync();
-    window.open(DiagnosticReport.issueUrl, '_blank', 'noopener,noreferrer');
+    if (await main.copyProblemReportAsync()) {
+      window.open(DiagnosticReport.issueUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   return (

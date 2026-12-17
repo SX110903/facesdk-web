@@ -27,6 +27,16 @@ const main = new MainViewModel({
   photoUrl,
 });
 
+// Como «Nuevo documento», cerrar o recargar la pestaña pregunta antes de tirar lo escrito que aún
+// no ha salido de Tai. Sin nada pendiente se va sin preguntar.
+window.addEventListener('beforeunload', (event) => {
+  if (main.hasPendingWork) {
+    event.preventDefault();
+    // Los navegadores que aún no hacen caso de preventDefault preguntan con esto.
+    event.returnValue = true;
+  }
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App main={main} dialogs={dialogs} />

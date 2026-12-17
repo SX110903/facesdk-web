@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Sex } from '../../core/fichas/ficha';
 import { FichaReader } from '../../core/fichas/fichaReader';
 import { MdcCapture } from '../../core/fichas/mdcCapture';
@@ -61,6 +61,22 @@ describe('MainViewModel', () => {
     expect(main.status).toContain('Revisa 1 campo');
   });
 
+  it('a note on every field is said once in the status, instead of counting amber fields', async () => {
+    const bench = Workbench.withCapture();
+    const read = bench.engine.read.bind(bench.engine);
+    const small = 'La ficha sale pequeña: compruébalo o, si es una vista previa, pega la imagen original.';
+    bench.engine.read = async (image, signal) => {
+      const result = await read(image, signal);
+      return { ...result, reading: result.reading.withNoteOnEveryField(small) };
+    };
+
+    await bench.readSampleAsync();
+
+    expect(bench.main.name.needsReview).toBe(true);
+    expect(bench.main.statusKind).toBe(StatusKind.Warning);
+    expect(bench.main.status).toMatch(/^Leída en \d+,\d s\. La ficha sale pequeña: compruébalo o, si es una vista previa, pega la imagen original\.$/);
+  });
+
   it('editing a field clears its note and rewrites the messages', async () => {
     const bench = Workbench.withCapture(new MdcCapture({ gender: 'Xyz' }));
     await bench.readSampleAsync();
@@ -119,7 +135,7 @@ describe('MainViewModel', () => {
     const main = Workbench.withCapture().main;
 
     expect(main.lines[0].isReady).toBe(false);
-    expect(main.lines[0].missingHint).toContain('Falta ');
+    expect(main.lines[0].missingHint).toMatch(/^Faltan? /);
     expect(main.lines[1].isReady).toBe(true);
     expect(main.lines[1].missingHint).toBeNull();
     expect(main.lines[0].copyCommand.canExecute()).toBe(false);
@@ -170,7 +186,7 @@ describe('MainViewModel', () => {
     expect(bench.engine.calls).toBe(0);
   });
 
-  it('reports a capture without a ficha', async () => {
+  it('reports a capture without a ficha, and the next step is another capture, not copying', async () => {
     const bench = Workbench.withCapture(
       new MdcCapture({
         name: '',
@@ -185,11 +201,27 @@ describe('MainViewModel', () => {
         arrests: null,
       }),
     );
+    const main = bench.main;
+    let open = () => {};
+    bench.engine.gate = new Promise((resolve) => (open = resolve));
 
-    await bench.readSampleAsync();
+    const reading = bench.readSampleAsync();
+    await vi.waitFor(() => expect(main.isReading).toBe(true));
+    // Mientras se lee, «Pegar del portapapeles» está apagado y no destaca.
+    expect(main.pasteIsPrimary).toBe(false);
+    open();
+    await reading;
 
-    expect(bench.main.statusKind).toBe(StatusKind.Error);
-    expect(bench.main.status).toMatch(/^No encuentro una Ficha Gubernamental/);
+    expect(main.statusKind).toBe(StatusKind.Error);
+    expect(main.status).toMatch(/^No encuentro una Ficha Gubernamental/);
+    expect(main.pasteIsPrimary).toBe(true);
+    expect(main.reportIsPrimary).toBe(false);
+    expect(main.lines.some((line) => line.isNext)).toBe(false);
+
+    // «Copiar siguiente» no cambia el aviso por lo que les falta a los mensajes.
+    await main.copyNext();
+    expect(bench.clipboard.text).toBeNull();
+    expect(main.status).toMatch(/^No encuentro una Ficha Gubernamental/);
   });
 
   it('the welcome card asks for the agent once', () => {
@@ -236,11 +268,26 @@ describe('MainViewModel', () => {
     expect(main.lines[0].isNext).toBe(true);
   });
 
+  it('without a ficha only the capture button is primary, also for a warrant', () => {
+    const main = Workbench.withCapture().main;
+
+    main.isWarrantNeeded = true;
+
+    expect(main.pasteIsPrimary).toBe(true);
+    expect(main.saveBothIsPrimary).toBe(false);
+
+    // Lo escrito a mano también es una ficha: entonces toca guardar.
+    main.name.value = 'Dario Fuentes';
+
+    expect(main.pasteIsPrimary).toBe(false);
+    expect(main.saveBothIsPrimary).toBe(true);
+  });
+
   it('the problem report goes to the clipboard without ficha data', async () => {
     const bench = Workbench.withCapture();
     await bench.readSampleAsync();
 
-    await bench.main.copyProblemReportAsync();
+    expect(await bench.main.copyProblemReportAsync()).toBe(true);
 
     const report = bench.clipboard.text!;
     expect(report).toContain('Motor de lectura: listo');
@@ -265,6 +312,16 @@ describe('MainViewModel', () => {
     expect(bench.clipboard.text).toContain('Último estado: PNG guardado: Informe TI');
     expect(bench.clipboard.text).not.toContain('Iker');
     expect(bench.clipboard.text).not.toContain('KQRT');
+  });
+
+  it('says when the problem report could not be copied, so the issue page is not opened empty', async () => {
+    const bench = Workbench.withCapture();
+    bench.clipboard.busy = true;
+
+    expect(await bench.main.copyProblemReportAsync()).toBe(false);
+
+    expect(bench.main.statusKind).toBe(StatusKind.Warning);
+    expect(bench.main.status).toBe('El navegador no ha dejado copiar el diagnóstico. Haz clic en la página y vuelve a probar.');
   });
 
   it('an unexpected failure is told in the status bar', () => {

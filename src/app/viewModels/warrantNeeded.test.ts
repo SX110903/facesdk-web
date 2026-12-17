@@ -4,8 +4,10 @@ import { Workbench } from '../testing/workbench';
 
 /** La casilla «Es para una Búsqueda y Captura» y lo que cambia en el informe al marcarla. */
 describe('Warrant needed', () => {
-  it('the box starts unchecked and announces its changes', () => {
-    const main = Workbench.withCapture().main;
+  it('the box starts unchecked and announces its changes', async () => {
+    const bench = Workbench.withCapture();
+    await bench.readSampleAsync();
+    const main = bench.main;
     const announced: string[] = [];
     main.subscribe((property) => announced.push(property));
     expect(main.isWarrantNeeded).toBe(false);

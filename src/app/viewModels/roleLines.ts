@@ -10,9 +10,19 @@ export class RoleLines extends Observable {
   readonly lines: readonly RoleLineViewModel[];
   private copied: ReadonlySet<number> = new Set();
 
-  constructor(lines: readonly RoleLine[], clipboard: ClipboardAccess, copyFailed: () => void) {
+  /**
+   * hasFicha dice si hay una ficha de la que copiar: sin ella, ningún mensaje es el siguiente.
+   * canCopy, si se puede copiar ahora: mientras se lee otra captura, no.
+   */
+  constructor(
+    lines: readonly RoleLine[],
+    clipboard: ClipboardAccess,
+    copyFailed: () => void,
+    private readonly hasFicha: () => boolean,
+    canCopy: () => boolean,
+  ) {
     super();
-    this.lines = lines.map((line, i) => new RoleLineViewModel(i + 1, line, clipboard, copyFailed));
+    this.lines = lines.map((line, i) => new RoleLineViewModel(i + 1, line, clipboard, copyFailed, canCopy));
     for (const line of this.lines) {
       line.copied.add(() => this.onCopied(line));
       this.relay(line, 'lines');
@@ -37,7 +47,7 @@ export class RoleLines extends Observable {
     return n >= 1 && n <= this.lines.length ? this.lines[n - 1].copyAsync() : Promise.resolve();
   }
 
-  /** El primer mensaje listo que aún no se ha copiado. Tras el cuarto, nada. */
+  /** El primer mensaje que aún no se ha copiado, si está listo. Tras el cuarto, nada. */
   async copyNext(): Promise<void> {
     await this.lines.find((line) => line.isNext)?.copyAsync();
   }
@@ -58,9 +68,10 @@ export class RoleLines extends Observable {
     this.updateNext();
   }
 
-  // El protagonista es el primer mensaje listo que aún no se ha copiado desde la última lectura.
+  // El protagonista es el primer mensaje que aún no se ha copiado desde la última lectura, esté listo
+  // o no: en el chat van en orden, y si le falta un dato se dice cuál en vez de saltárselo.
   private updateNext(): void {
-    const next = this.lines.find((line) => line.isReady && !this.copied.has(line.number));
+    const next = this.hasFicha() ? this.lines.find((line) => !this.copied.has(line.number)) : undefined;
     for (const line of this.lines) {
       line.isNext = line === next;
     }

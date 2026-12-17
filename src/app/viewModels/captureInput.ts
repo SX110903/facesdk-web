@@ -5,7 +5,7 @@ import type { RgbaImage } from '../../core/ocr/rgbaImage';
 import { CaptureSource, InvalidCaptureException } from '../../ocr/captureSource';
 import { cropImage } from '../../ocr/decode';
 import { engineUnavailable, type ReadingEngine } from '../platform/readingEngine';
-import type { ScreenCapture } from '../platform/screenCapture';
+import { noFrame, type ScreenCapture, wholeScreen } from '../platform/screenCapture';
 import { DelegateCommand } from './delegateCommand';
 import { messageOf } from './exportableDocument';
 import { onCapture } from './fichaForm';
@@ -87,7 +87,7 @@ export class CaptureInput extends Observable {
       if (image === null) {
         throw new InvalidCaptureException(
           this.canCaptureScreen
-            ? 'No hay ninguna imagen en el portapapeles. Copia la captura de la ficha o usa «Capturar la pantalla».'
+            ? 'No hay ninguna imagen en el portapapeles. Copia la captura de la ficha o usa «Capturar el juego».'
             : 'No hay ninguna imagen en el portapapeles. Copia la captura de la ficha y vuelve a pegar.',
         );
       }
@@ -104,8 +104,8 @@ export class CaptureInput extends Observable {
     let image: Blob | null;
     try {
       image = await this.services.screen.grab();
-    } catch {
-      this.showStatus('No he podido capturar la pantalla. Usa Win+Mayús+S y luego Ctrl+V.', StatusKind.Error);
+    } catch (error) {
+      this.showStatus(...screenFailure(error));
       return;
     }
 
@@ -194,5 +194,23 @@ export class CaptureInput extends Observable {
     if (this.change(this.state, 'isReading', value)) {
       this.pasteCommand.raiseCanExecuteChanged();
     }
+  }
+}
+
+// Cuando se sabe por qué no hay captura, se dice qué hacer; si no, queda el recorte de Windows.
+function screenFailure(error: unknown): [string, StatusKind] {
+  switch (error instanceof Error ? error.name : '') {
+    case wholeScreen:
+      return [
+        'Has elegido la pantalla entera, y en ella sale Tai y no el juego. Elige la ventana del juego o usa Win+Mayús+S y luego Ctrl+V.',
+        StatusKind.Warning,
+      ];
+    case noFrame:
+      return [
+        'No ha llegado ninguna imagen del juego. A pantalla completa no la manda mientras estás en el navegador: ponlo en modo ventana o sin bordes, o usa Win+Mayús+S y luego Ctrl+V.',
+        StatusKind.Error,
+      ];
+    default:
+      return ['No he podido capturar la pantalla. Usa Win+Mayús+S y luego Ctrl+V.', StatusKind.Error];
   }
 }

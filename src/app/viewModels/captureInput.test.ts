@@ -3,8 +3,12 @@ import { FichaField } from '../../core/fichas/ficha';
 import { FichaReader } from '../../core/fichas/fichaReader';
 import { MdcCapture } from '../../core/fichas/mdcCapture';
 import { Box } from '../../core/ocr/ocrPage';
+import { noFrame, wholeScreen } from '../platform/screenCapture';
 import { pngOf, sampleCapture, Workbench } from '../testing/workbench';
 import { StatusKind } from './statusKind';
+
+/** Como avisa la captura de la pantalla de lo que ha pasado: con el nombre del error. */
+const failure = (name: string) => Object.assign(new Error('Sin captura.'), { name });
 
 describe('Capture input', () => {
   it('marks where each datum was on the capture, and zooms the code and what needs review', async () => {
@@ -37,7 +41,7 @@ describe('Capture input', () => {
     const bench = new Workbench({ screen: { grab: async () => pngOf(sampleCapture()) } });
     expect(bench.main.canCaptureScreen).toBe(true);
     expect(bench.main.captureIsPrimary).toBe(true);
-    expect(bench.main.status).toContain('captura la pantalla');
+    expect(bench.main.status).toContain('capturar la ventana del juego si lo tienes en modo ventana o sin bordes');
 
     await bench.main.captureScreenAsync();
 
@@ -67,6 +71,29 @@ describe('Capture input', () => {
 
     expect(bench.main.statusKind).toBe(StatusKind.Error);
     expect(bench.main.status).toBe('No he podido capturar la pantalla. Usa Win+Mayús+S y luego Ctrl+V.');
+  });
+
+  it('asks for the game window when the screen picked is the one Tai is on', async () => {
+    const bench = new Workbench({ screen: { grab: () => Promise.reject(failure(wholeScreen)) } });
+
+    await bench.main.captureScreenAsync();
+
+    expect(bench.main.statusKind).toBe(StatusKind.Warning);
+    expect(bench.main.status).toBe(
+      'Has elegido la pantalla entera, y en ella sale Tai y no el juego. Elige la ventana del juego o usa Win+Mayús+S y luego Ctrl+V.',
+    );
+    expect(bench.engine.calls).toBe(0);
+  });
+
+  it('a game window that sends no image is told to go windowed or borderless', async () => {
+    const bench = new Workbench({ screen: { grab: () => Promise.reject(failure(noFrame)) } });
+
+    await bench.main.captureScreenAsync();
+
+    expect(bench.main.statusKind).toBe(StatusKind.Error);
+    expect(bench.main.status).toBe(
+      'No ha llegado ninguna imagen del juego. A pantalla completa no la manda mientras estás en el navegador: ponlo en modo ventana o sin bordes, o usa Win+Mayús+S y luego Ctrl+V.',
+    );
   });
 
   it('a newer capture wins over the one still being read', async () => {

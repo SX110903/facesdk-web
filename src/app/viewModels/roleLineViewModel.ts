@@ -5,6 +5,7 @@ import { DelegateCommand } from './delegateCommand';
 import { Observable, Signal } from './observable';
 
 const copiedFeedbackMs = 1600;
+const fieldList = new Intl.ListFormat('es');
 
 /** Un mensaje del rol listo para copiar y pegarlo en el chat del juego. */
 export class RoleLineViewModel extends Observable {
@@ -13,14 +14,16 @@ export class RoleLineViewModel extends Observable {
   private readonly state = { justCopied: false, isNext: false };
   private copies = 0;
 
+  /** canCopy es lo que decide la página por encima del mensaje, como no copiar mientras lee otra captura. */
   constructor(
     readonly number: number,
     private line: RoleLine,
     private readonly clipboard: ClipboardAccess,
     private readonly copyFailed: () => void,
+    canCopy: () => boolean,
   ) {
     super();
-    this.copyCommand = new DelegateCommand(() => this.copyAsync(), () => this.isReady);
+    this.copyCommand = new DelegateCommand(() => this.copyAsync(), () => this.isReady && canCopy());
   }
 
   get shortcut(): string {
@@ -48,7 +51,14 @@ export class RoleLineViewModel extends Observable {
   }
 
   get missingHint(): string | null {
-    return this.isReady ? null : 'Falta ' + this.line.missing.map((f) => FichaFields.describe(f)).join(', ') + '.';
+    if (this.isReady) {
+      return null;
+    }
+
+    // «Falta el género», pero «Faltan los arrestos» y «Faltan el género y el código».
+    const missing = this.line.missing.map((f) => FichaFields.describe(f));
+    const plural = missing.length > 1 || missing[0]!.startsWith('los ');
+    return `${plural ? 'Faltan' : 'Falta'} ${fieldList.format(missing)}.`;
   }
 
   get justCopied(): boolean {
@@ -74,7 +84,7 @@ export class RoleLineViewModel extends Observable {
   }
 
   async copyAsync(): Promise<void> {
-    if (!this.isReady) {
+    if (!this.copyCommand.canExecute()) {
       return;
     }
 

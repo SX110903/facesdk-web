@@ -1,4 +1,5 @@
 import { type Ficha, type FichaField, FichaFields } from '../../core/fichas/ficha';
+import type { FichaReading } from '../../core/fichas/fichaReading';
 import type { Box } from '../../core/ocr/ocrPage';
 import type { RgbaImage } from '../../core/ocr/rgbaImage';
 import { RoleGenerator } from '../../core/roles/roleGenerator';
@@ -82,6 +83,7 @@ export class MainViewModel extends Observable {
     welcomeDismissed: false,
     status: '',
     statusKind: StatusKind.Info as StatusKind,
+    fichasRead: 0,
   };
   private filling = false;
   private fieldsTyped = false;
@@ -111,8 +113,12 @@ export class MainViewModel extends Observable {
       this.report,
     );
     this.missingData = new MissingData(this.form, this.report, this.warrant);
-    this.roles = new RoleLines(new RoleGenerator(this.template).generate(this.currentFicha()), services.clipboard, () =>
-      this.onCopyFailed(),
+    this.roles = new RoleLines(
+      new RoleGenerator(this.template).generate(this.currentFicha()),
+      services.clipboard,
+      () => this.onCopyFailed(),
+      () => this.hasFicha,
+      () => !this.isReading,
     );
     this.lines = this.roles.lines;
     this.pasteCommand = this.input.pasteCommand;
@@ -198,7 +204,7 @@ export class MainViewModel extends Observable {
     return this.state.welcomeDismissed;
   }
 
-  /** «Capturar la pantalla» solo está donde el navegador deja elegir una pantalla o ventana. */
+  /** «Capturar el juego» solo está donde el navegador deja elegir una pantalla o ventana. */
   get canCaptureScreen(): boolean {
     return this.input.canCaptureScreen;
   }
@@ -236,22 +242,28 @@ export class MainViewModel extends Observable {
     return this.roles.copiedLines;
   }
 
-  // Un solo botón protagonista por paso: capturar hasta que hay imagen, luego copiar o guardar
-  // y, cuando el documento ya ha salido, empezar otro.
+  /** Cuántas fichas se han leído: tras cada una, la página trae a la vista el siguiente mensaje. */
+  get fichasRead(): number {
+    return this.state.fichasRead;
+  }
+
+  // Un solo botón protagonista por paso: capturar hasta que hay ficha, luego copiar o guardar
+  // y, cuando el documento ya ha salido, empezar otro. Mientras se lee una captura, capturar no
+  // destaca: aún no se sabe si trae ficha.
   get captureIsPrimary(): boolean {
-    return this.canCaptureScreen && !this.hasPreview;
+    return this.canCaptureScreen && !this.hasFicha && !this.isReading;
   }
 
   get pasteIsPrimary(): boolean {
-    return !this.canCaptureScreen && !this.hasPreview;
+    return !this.canCaptureScreen && !this.hasFicha && !this.isReading;
   }
 
   get reportIsPrimary(): boolean {
-    return !this.isWarrantNeeded && !this.newDocumentIsPrimary;
+    return this.hasFicha && !this.isWarrantNeeded && !this.newDocumentIsPrimary;
   }
 
   get saveBothIsPrimary(): boolean {
-    return this.isWarrantNeeded && !this.newDocumentIsPrimary;
+    return this.hasFicha && this.isWarrantNeeded && !this.newDocumentIsPrimary;
   }
 
   get newDocumentIsPrimary(): boolean {
@@ -280,7 +292,7 @@ export class MainViewModel extends Observable {
 
   private get welcome(): string {
     return this.canCaptureScreen
-      ? 'Pega una captura de la Ficha Gubernamental con Ctrl+V, captura la pantalla o arrástrala aquí.'
+      ? 'Pega una captura de la Ficha Gubernamental con Ctrl+V o arrástrala aquí. También puedes capturar la ventana del juego si lo tienes en modo ventana o sin bordes.'
       : 'Pega una captura de la Ficha Gubernamental con Ctrl+V o arrástrala aquí.';
   }
 
@@ -288,8 +300,11 @@ export class MainViewModel extends Observable {
     return this.services.settings.current.template;
   }
 
-  // Lo escrito a mano que todavía no ha salido de Tai en un mensaje, una copia o un archivo.
-  private get hasPendingWork(): boolean {
+  /**
+   * Lo escrito a mano que todavía no ha salido de Tai en un mensaje, una copia o un archivo. Con
+   * ello, «Nuevo documento» pregunta antes de tirarlo, y el navegador antes de cerrar la pestaña.
+   */
+  get hasPendingWork(): boolean {
     return this.fieldsTyped || this.report.hasPendingEdits || this.warrant.hasPendingEdits;
   }
 
@@ -298,9 +313,14 @@ export class MainViewModel extends Observable {
     return this.wentOut.has(this.report) && (!this.isWarrantNeeded || this.wentOut.has(this.warrant));
   }
 
+  // Hay ficha en cuanto hay algún dato, leído o escrito a mano. Una captura en la que no se encuentra
+  // ninguna no cuenta: no hay mensaje que copiar ni documento que hacer, y toca traer otra.
+  private get hasFicha(): boolean {
+    return this.form.fields.some((field) => field.value.length > 0);
+  }
+
   private get canStartOver(): boolean {
-    const typed = this.form.fields.some((field) => field.value.length > 0);
-    return this.hasPreview || this.isWarrantNeeded || this.photoMissing || this.wentOut.size > 0 || this.hasPendingWork || typed;
+    return this.hasPreview || this.hasFicha || this.isWarrantNeeded || this.photoMissing || this.wentOut.size > 0 || this.hasPendingWork;
   }
 
   loadFileAsync(file: File): Promise<void> {
@@ -312,14 +332,23 @@ export class MainViewModel extends Observable {
     return this.input.pasteAsync(image);
   }
 
-  /** Lee la pantalla o la ventana que elija el usuario; el lector ya busca la ficha dentro. */
+  /** Lee la ventana del juego que elija el usuario; el lector ya busca la ficha dentro. */
   captureScreenAsync(): Promise<void> {
     return this.input.captureScreenAsync();
   }
 
-  /** «Copiar siguiente»: el primer mensaje listo que aún no se ha copiado de esta ficha. Tras el cuarto, nada. */
-  copyNext(): Promise<void> {
-    return this.roles.copyNext();
+  /**
+   * «Copiar siguiente»: el primer mensaje que aún no se ha copiado de esta ficha. Si le falta un
+   * dato, dice cuál y no copia nada: en el chat van en orden. Tras el cuarto, nada.
+   */
+  async copyNext(): Promise<void> {
+    const missing = this.lines.find((line) => line.isNext)?.missingHint;
+    if (missing && !this.isReading) {
+      this.showStatus(missing, StatusKind.Warning);
+      return;
+    }
+
+    await this.roles.copyNext();
   }
 
   /** «Guardar los dos PDF…»: el informe y la solicitud juntos, cada uno con su nombre. */
@@ -374,8 +403,11 @@ export class MainViewModel extends Observable {
     return this.missingData.forBoth();
   }
 
-  /** Para «Informar de un problema»: el diagnóstico va al portapapeles y la página abre DiagnosticReport.issueUrl. */
-  async copyProblemReportAsync(): Promise<void> {
+  /**
+   * Para «Informar de un problema»: el diagnóstico va al portapapeles. Devuelve si se ha copiado;
+   * solo entonces abre la página DiagnosticReport.issueUrl, que sin él no tendría nada que pegar.
+   */
+  async copyProblemReportAsync(): Promise<boolean> {
     const { report, warrant } = this;
     const person = [this.name, this.code, report.firstName, report.lastName, report.id, report.caption, warrant.fullName, warrant.identification];
     try {
@@ -383,10 +415,11 @@ export class MainViewModel extends Observable {
       await this.services.clipboard.writeText(summary);
     } catch {
       this.showStatus('El navegador no ha dejado copiar el diagnóstico. Haz clic en la página y vuelve a probar.', StatusKind.Warning);
-      return;
+      return false;
     }
 
     this.showStatus('Diagnóstico copiado. Pégalo en el issue que se abre en el navegador; no lleva datos de la ficha.', StatusKind.Success);
+    return true;
   }
 
   /** Un fallo que nadie ha previsto: se cuenta en la barra de estado en vez de dejar la página a medias. */
@@ -406,8 +439,13 @@ export class MainViewModel extends Observable {
   private listen(): void {
     this.input.subscribe((property) => {
       this.notify(property);
-      if (property === 'preview') {
+      if (property === 'preview' || property === 'isReading') {
         this.onWorkChanged();
+      }
+
+      // Mientras se lee otra captura, los mensajes aún son de la anterior: los botones de copiar se apagan.
+      if (property === 'isReading') {
+        this.lines.forEach((line) => line.copyCommand.raiseCanExecuteChanged());
       }
     });
     this.roles.subscribe((property) => this.notify(property));
@@ -457,12 +495,18 @@ export class MainViewModel extends Observable {
     const seconds = (elapsedMs / 1000).toFixed(1).replace('.', ',');
     if (reading.missingFields.length === FichaFields.all.length) {
       this.showStatus('No encuentro una Ficha Gubernamental en la imagen. Recorta solo la ventana del MDC.', StatusKind.Error);
-    } else if (reviews > 0) {
+      return;
+    }
+
+    if (reviews > 0) {
       const count = reviews === 1 ? '1 campo' : `${reviews} campos`;
-      this.showStatus(`Leída en ${seconds} s. Revisa ${count} en ámbar antes de copiar.`, StatusKind.Warning);
+      const advice = noteOnEveryField(reading) ?? `Revisa ${count} en ámbar antes de copiar.`;
+      this.showStatus(`Leída en ${seconds} s. ${advice}`, StatusKind.Warning);
     } else {
       this.showStatus(`Leída en ${seconds} s. Echa un vistazo a los datos y copia los mensajes.`, StatusKind.Success);
     }
+
+    this.change(this.state, 'fichasRead', this.state.fichasRead + 1);
   }
 
   private regenerate(): void {
@@ -552,4 +596,15 @@ export class MainViewModel extends Observable {
       StatusKind.Warning,
     );
   }
+}
+
+/**
+ * Un aviso que llevan todos los campos leídos es de la captura entera, como el de una vista previa
+ * pequeña o el de algo encima de la ficha: dicho una vez en la barra de estado se entiende antes que
+ * nueve campos en ámbar.
+ */
+function noteOnEveryField(reading: FichaReading): string | undefined {
+  const read = FichaFields.all.filter((field) => reading.ficha.has(field));
+  const notesOf = (field: FichaField) => reading.notes.flatMap((note) => (note.field === field ? [note.message] : []));
+  return read.length < 2 ? undefined : notesOf(read[0]!).find((message) => read.every((field) => notesOf(field).includes(message)));
 }

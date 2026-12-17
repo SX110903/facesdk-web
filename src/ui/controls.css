@@ -77,7 +77,10 @@
   outline-offset: -2px;
 }
 
-.button:disabled {
+/* aria-disabled se ve igual que disabled, pero el botón no suelta el foco: quien va con el teclado
+   no vuelve al principio de la página cuando se apaga mientras sale un documento o se lee otra captura. */
+.button:disabled,
+.button[aria-disabled='true'] {
   opacity: 0.45;
   cursor: default;
   pointer-events: none;
