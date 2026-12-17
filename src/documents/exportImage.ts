@@ -19,13 +19,44 @@ export async function renderSheetToPng(node: HTMLElement): Promise<Blob> {
 
   // Va en un archivo aparte, como cuenta loadExportLibraries en exportPdf.
   const { default: html2canvas } = await import('html2canvas-pro');
-  const canvas = await html2canvas(node, { scale, backgroundColor: '#FFFFFF', logging: false });
+  const canvas = await html2canvas(node, { scale, backgroundColor: '#FFFFFF', logging: false, onclone: (clone) => copyStyles(document, clone) });
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (png) => (png ? resolve(png) : reject(new Error('No se ha podido preparar la imagen del documento.'))),
       'image/png',
     ),
   );
+}
+
+/**
+ * html2canvas dibuja una copia de la página que vuelve a pedir las hojas de estilo enlazadas. En una
+ * pestaña abierta antes de publicar otra versión ese archivo ya no existe, y la hoja salía sin
+ * estilos: con la letra por defecto, a todo el ancho y cada etiqueta pegada a su valor. Por eso la
+ * copia lleva las reglas que la página ya tiene cargadas, y no los enlaces.
+ */
+export async function copyStyles(page: Document, clone: Document): Promise<void> {
+  for (const link of Array.from(clone.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]'))) {
+    const sheet = Array.from(page.styleSheets).find((loaded) => loaded.href === link.href);
+    const rules = sheet && rulesOf(sheet);
+    if (rules) {
+      const style = clone.createElement('style');
+      style.textContent = rules;
+      link.replaceWith(style);
+    }
+  }
+
+  // La firma va en Caveat, que la copia carga de nuevo con las reglas.
+  await clone.fonts?.load('40px Caveat').catch(() => undefined);
+  await clone.fonts?.ready;
+}
+
+// Una hoja de otro origen, como la de una extensión, no deja leer sus reglas: se queda el enlace.
+function rulesOf(sheet: CSSStyleSheet): string {
+  try {
+    return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
+  } catch {
+    return '';
+  }
 }
 
 // Una imagen rota se dibuja igual: no hay por qué quedarse sin documento.
