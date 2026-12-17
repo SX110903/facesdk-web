@@ -2,8 +2,7 @@ node_modules/
 dist/
 .vercel/
 *.local
-public/ocr/*
-!public/ocr/spa.traineddata
+public/ocr/
 bench/corpus/out/
 bench/models/
 capturas-reales/

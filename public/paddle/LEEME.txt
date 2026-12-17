@@ -1,0 +1,9 @@
+Modelos de PaddleOCR (PP-OCRv5 mobile), de los PaddlePaddle Authors, con licencia Apache 2.0
+(LICENSE-Apache-2.0.txt). Están tal cual se publican, solo con otro nombre:
+
+det.onnx  https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx
+          SHA-256 a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d
+rec.onnx  https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx
+          SHA-256 7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498
+rec.yml   https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.yml
+          SHA-256 0bbe984570f597af3638e50bdf2e8276f3ab26a61966096538b3b0d1849f5c84

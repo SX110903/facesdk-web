@@ -1,12 +1,13 @@
-// Lo que necesita el OCR para correr en Node: decodificar con Skia (@napi-rs/canvas), ampliar con
-// el mismo filtro que el navegador y un worker de tesseract.js que lee el modelo de public/ocr.
+// Lo que necesita el OCR para correr en Node: decodificar con Skia (@napi-rs/canvas) y los modelos
+// de public/paddle con ONNX Runtime nativo, que lee lo mismo que el wasm del navegador y más rápido.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createCanvas, ImageData, loadImage, type Canvas } from '@napi-rs/canvas';
+import * as ort from 'onnxruntime-node';
 import { RgbaImage } from '../src/core/ocr/rgbaImage';
-import { Area } from '../src/ocr/pixels';
-import type { Resize } from '../src/ocr/raster';
-import { TesseractRecognizer, createTesseractWorker } from '../src/ocr/tesseractRecognizer';
+import { resizeBilinear } from '../src/ocr/paddle/images';
+import { PaddleRecognizer, type ModelRun, type PaddleModel } from '../src/ocr/paddle/paddleRecognizer';
+import { parseCharacterDict } from '../src/ocr/paddle/postprocess';
 
 export const repositoryRoot = join(import.meta.dirname, '..');
 
@@ -34,29 +35,21 @@ export function toCanvas(image: RgbaImage): Canvas {
   return canvas;
 }
 
-const canvases = new WeakMap<RgbaImage, Canvas>();
+/** El mismo reconocedor que usa la web. */
+export async function createNodeRecognizer(threads = 4): Promise<PaddleRecognizer> {
+  const folder = join(repositoryRoot, 'public', 'paddle');
+  const createSession = async (model: PaddleModel): Promise<ModelRun> => {
+    const file = join(folder, model === 'detector' ? 'det.onnx' : 'rec.onnx');
+    const session = await ort.InferenceSession.create(file, { intraOpNumThreads: threads, logSeverityLevel: 3 });
+    const [input] = session.inputNames;
+    const [output] = session.outputNames;
+    return async (data, dims) => {
+      const result = await session.run({ [input!]: new ort.Tensor('float32', data, dims) });
+      const tensor = result[output!]!;
+      return { data: tensor.data as Float32Array, dims: tensor.dims };
+    };
+  };
 
-/** Resize con Skia, el mismo motor que el canvas de Chrome y que SkiaSharp en escritorio. */
-export const resizeInNode: Resize = async (image, width, height, area = new Area(0, 0, width, height)) => {
-  let source = canvases.get(image);
-  if (source === undefined) {
-    source = toCanvas(image);
-    canvases.set(image, source);
-  }
-
-  const canvas = createCanvas(area.width, area.height);
-  const context = canvas.getContext('2d');
-  context.imageSmoothingEnabled = true;
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(source, -area.x, -area.y, width, height);
-  const { data } = context.getImageData(0, 0, area.width, area.height);
-  return new RgbaImage(area.width, area.height, data);
-};
-
-/** El mismo reconocedor que usa la web, con el worker de tesseract.js en un hilo de Node. */
-export function createNodeRecognizer(): TesseractRecognizer {
-  return new TesseractRecognizer({
-    createWorker: () => createTesseractWorker({ langPath: join(repositoryRoot, 'public', 'ocr') }),
-    resize: resizeInNode,
-  });
+  const characters = parseCharacterDict(await readFile(join(folder, 'rec.yml'), 'utf8'));
+  return new PaddleRecognizer({ createSession, resize: resizeBilinear, characters });
 }

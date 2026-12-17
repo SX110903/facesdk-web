@@ -1,6 +1,6 @@
-import type { Box } from '../ocr/ocrPage';
+import { Box } from '../ocr/ocrPage';
 import type { OcrLine } from '../ocr/textRecognizer';
-import { type Ficha, FichaField, FichaFields } from './ficha';
+import { Ficha, FichaField, FichaFields } from './ficha';
 import { OcrValues } from './ocrValues';
 import type { RetryRow } from './rowStitcher';
 
@@ -18,8 +18,10 @@ export const codeHasDigits = 'El código tiene números: comprueba que no sea un
 
 export const unsureReading = 'Leído con poca seguridad; compruébalo.';
 
-// Confianza (de 0 a 100) que ha de tener la relectura de un número para quitarle el aviso.
+// Confianza (de 0 a 100) que ha de tener la relectura de un número para quitarle el aviso, y
+// los avisos que quita. En el corpus no dejó pasar ningún número mal.
 const trustedReread = 85;
+const rereadClears = [otherPass, unsureReading];
 
 export function codesDiffer(table: string, caption: string): string {
   return `El código sale distinto en la tabla (${table}) y bajo la foto (${caption}).`;
@@ -42,6 +44,22 @@ export class FichaReading {
     readonly captionCode: Box | null = null,
   ) {
     this.doubts = [...doubts];
+  }
+
+  /**
+   * Rehace una lectura que llega de un worker: el mensaje trae los datos pero no las clases.
+   * Las filas para releer no viajan; ya no hacen falta.
+   */
+  static revive(data: FichaReading): FichaReading {
+    const box = (b: Box | null) => (b === null ? null : new Box(b.x, b.y, b.width, b.height));
+    return new FichaReading(
+      new Ficha(data.ficha),
+      data.doubts.map((d) => new ReadingNote(d.field, d.message)),
+      [],
+      box(data.photo),
+      new Map([...data.sources].map(([field, b]) => [field, box(b)!])),
+      box(data.captionCode),
+    );
   }
 
   get missingFields(): readonly FichaField[] {
@@ -135,7 +153,7 @@ export class FichaReading {
 
   /**
    * Coteja un número dudoso con lo que da releer su recuadro solo con cifras. Si sale lo mismo
-   * y con confianza, sobra el aviso de que salió en otra pasada; los demás avisos se quedan.
+   * y con confianza, sobran los avisos de otra pasada y de poca seguridad; los demás se quedan.
    */
   withRereadNumber(field: FichaField, line: OcrLine): FichaReading {
     const number = OcrValues.number(line.text);
@@ -148,7 +166,7 @@ export class FichaReading {
     }
 
     return line.confidence >= trustedReread
-      ? this.withDoubts(this.doubts.filter((d) => d.field !== field || d.message !== otherPass))
+      ? this.withDoubts(this.doubts.filter((d) => d.field !== field || !rereadClears.includes(d.message)))
       : this;
   }
 

@@ -3,7 +3,7 @@
 // Con el corpus generado (npx tsx bench/corpus/generate.ts) lee también unas cuantas fichas suyas.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { CaptureReader } from '../src/core/fichas/captureReader';
 import { Ficha, FichaField } from '../src/core/fichas/ficha';
 import { cropImage } from '../src/ocr/raster';
@@ -14,10 +14,11 @@ import { createNodeRecognizer, loadRgba, repositoryRoot } from './nodeOcr';
 const corpus = join(repositoryRoot, 'bench', 'corpus', 'out');
 const fields = Object.values(FichaField);
 
-describe.runIf(process.env['TAI_BENCH'] === '1')('reading with Tesseract', () => {
-  const recognizer = createNodeRecognizer();
-  const reader = new CaptureReader(recognizer);
-  afterAll(() => recognizer.terminate());
+describe.runIf(process.env['TAI_BENCH'] === '1')('reading with PaddleOCR', () => {
+  let reader: CaptureReader;
+  beforeAll(async () => {
+    reader = new CaptureReader(await createNodeRecognizer());
+  });
 
   it('reads the example ficha', async () => {
     const capture = await loadRgba(join(repositoryRoot, 'bench', 'corpus', 'ficha-ejemplo.png'));

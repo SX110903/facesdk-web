@@ -23,7 +23,7 @@ Vite, React y TypeScript, publicado como web estática en Vercel. Vitest para lo
 
 ```
 src/core/       Port de Tai.Core: modelo de OCR, lectura de la ficha, mensajes, textos de los documentos y Código Penal. Sin DOM.
-src/ocr/        Imagen y OCR en el navegador: decodificar, localizar la ficha, preparar, componer, reconocer.
+src/ocr/        Imagen y OCR en el navegador: decodificar, localizar la ficha y leerla con PaddleOCR en un worker.
 src/app/        Estado de la página (port de los ViewModels), ajustes y diagnóstico. Sin React.
 src/documents/  Las hojas del Informe TI y de la Solicitud, y su exportación a PNG, PDF y portapapeles.
 src/ui/         Componentes de React que enlazan con src/app.
@@ -50,11 +50,18 @@ imagen (pegar, arrastrar, abrir, capturar pantalla)
 El lector de la ficha (`FichaReader`, `CaptureReader`, `RowStitcher`) se porta tal cual con sus tests: trabaja con la geometría de las palabras, no con el orden del texto, y no depende del motor. Lo nuevo está alrededor:
 
 1. **Localizar la ficha.** La barra amarilla de «Ficha Gubernamental» marca el ancho y la posición de la ficha. Si aparece, la captura se recorta a la ficha, así que vale una captura de pantalla completa. Si no aparece, se lee la imagen entera.
-2. **Escala según el tamaño real.** En vez de ampliar siempre al doble, la ficha se lleva a un ancho de referencia, con límites. Una captura 4K deja de ser lenta y una pequeña se amplía lo que necesita.
-3. **Relectura de campos.** El código se vuelve a leer en su recuadro como una sola línea, solo con `#`, mayúsculas y dígitos. Los números dudosos, solo con dígitos. Cuando dos lecturas no coinciden, el campo queda marcado.
+2. **Cada línea a la misma altura.** El detector busca las líneas a la resolución de la captura y el reconocedor las lee todas a 48 px de alto, así que una vista previa de Discord al 75 % se lee igual que la captura entera.
+3. **Relectura de campos.** El código se vuelve a leer en su recuadro como una sola línea, solo con `#`, mayúsculas y dígitos. Los números dudosos, solo con dígitos. Cuando dos lecturas no coinciden, el campo queda marcado; si coinciden y la relectura es segura, el aviso sobra y se quita. Lo leído con poca confianza también queda marcado.
 4. **De dónde salió cada valor.** `FichaReading` guarda el recuadro de cada valor. La página lo usa para enseñar el trozo de captura ampliado junto al campo.
-5. **Motor elegido por medidas.** Se comparan Tesseract (el mismo motor y modelo `spa` que en escritorio, en WebAssembly) y PaddleOCR (ONNX Runtime Web) con el banco de pruebas: fichas generadas a varias escalas, con compresión JPEG y sobre fondo de juego, y las capturas reales de `capturas-reales/`, que no se suben al repositorio. Se queda el que acierte más campos en menos tiempo.
-6. **Precarga.** El worker y el modelo se cargan al abrir la página, sin bloquearla, y se guardan en la caché del navegador. Los archivos del motor se sirven desde la propia web, sin CDN.
+5. **Motor elegido por medidas: PaddleOCR.** Se compararon Tesseract (el mismo motor y modelo `spa` que en escritorio) y PaddleOCR (PP-OCRv5 mobile sobre ONNX Runtime Web) con el banco de `bench/`: 201 lecturas de 40 fichas dibujadas a varias escalas, en JPEG y sobre fondo de juego.
+
+   | Motor | Campos bien | Mal sin aviso | Avisos de más | Mediana por ficha |
+   | ----- | ----------- | ------------- | ------------- | ----------------- |
+   | Tesseract | 1766/1809 (97,6 %) | 9 | 148 | 270 ms |
+   | PaddleOCR | 1802/1809 (99,6 %) | 2 | 28 | 180 ms (Node) / 330 ms (Chrome, 4 hilos) |
+
+   Tesseract confundía letras del código entre sí (la G con la O, igual en la tabla que bajo la foto), y eso no hay forma de detectarlo. PaddleOCR acierta los 201 códigos. A cambio, la primera visita descarga unos 14 MB comprimidos (28 MB sin comprimir: 13 de modelos y 15 de ONNX Runtime) en vez de unos 2, y para usar varios hilos la página necesita aislamiento entre orígenes (cabeceras COOP y COEP). Sin él lee con un hilo, en algo más de un segundo.
+6. **Precarga.** El worker y los modelos se cargan al abrir la página, sin bloquearla, y quedan en la caché del navegador. La primera vez la página enseña cuánto falta. Todo se sirve desde la propia web, sin CDN.
 
 ## Página
 

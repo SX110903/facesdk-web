@@ -1,6 +1,5 @@
 import { Box } from '../core/ocr/ocrPage';
 import type { RgbaImage } from '../core/ocr/rgbaImage';
-import { luma } from './pixels';
 
 interface Bar {
   readonly x: number;
@@ -244,4 +243,9 @@ function isGray(image: RgbaImage, x: number, y: number): boolean {
 function brightness(image: RgbaImage, x: number, y: number): number {
   const i = (y * image.width + x) * 4;
   return luma(image.data[i]!, image.data[i + 1]!, image.data[i + 2]!);
+}
+
+/** Brillo de un píxel, con los pesos de BT.601 en enteros. */
+function luma(red: number, green: number, blue: number): number {
+  return (blue * 29 + green * 150 + red * 77) >> 8;
 }

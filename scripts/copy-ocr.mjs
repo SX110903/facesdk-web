@@ -1,16 +1,13 @@
-// Copia a public/ocr el worker y el núcleo WASM de tesseract.js para servirlos desde la propia web.
-import { cpSync, mkdirSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { createRequire } from 'node:module';
+// Copia a public/ocr ONNX Runtime para servirlo desde la propia web: el módulo, el que arranca
+// los hilos y el wasm. Se sirven tal cual, sin pasar por Vite, porque los hilos se cargan a sí mismos.
+import { cpSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 
-const require = createRequire(import.meta.url);
-const target = join(import.meta.dirname, '..', 'public', 'ocr');
+const root = join(import.meta.dirname, '..');
+const dist = join(root, 'node_modules', 'onnxruntime-web', 'dist');
+const target = join(root, 'public', 'ocr');
 mkdirSync(target, { recursive: true });
 
-const tesseract = dirname(require.resolve('tesseract.js/package.json'));
-cpSync(join(tesseract, 'dist', 'worker.min.js'), join(target, 'worker.min.js'));
-
-const core = dirname(require.resolve('tesseract.js-core/package.json'));
-for (const file of readdirSync(core).filter((f) => /^tesseract-core.*lstm\.(js|wasm|wasm\.js)$/.test(f))) {
-  cpSync(join(core, file), join(target, file));
+for (const file of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
+  cpSync(join(dist, file), join(target, file));
 }

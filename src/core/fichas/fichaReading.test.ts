@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Box } from '../ocr/ocrPage';
 import { Ficha, FichaField } from './ficha';
-import { FichaReading, ReadingNote } from './fichaReading';
+import { FichaReading, ReadingNote, unsureReading } from './fichaReading';
 
 describe('FichaReading', () => {
   it('completing keeps what was already read', () => {
@@ -33,19 +33,21 @@ describe('FichaReading', () => {
     ]);
   });
 
-  it('a number read again the same and with confidence loses the second-pass note', () => {
+  it('a number read again the same and with confidence loses the second-pass and unsure notes', () => {
     const otherPass = 'Leído en otra pasada; compruébalo.';
     const reading = new FichaReading(new Ficha({ bolos: 4 }), [
       new ReadingNote(FichaField.Bolos, otherPass),
+      new ReadingNote(FichaField.Bolos, unsureReading),
       new ReadingNote(FichaField.Bolos, 'revisar'),
     ]);
 
     const bolos = (r: FichaReading) => r.notes.filter((n) => n.field === FichaField.Bolos).map((n) => n.message);
 
     expect(bolos(reading.withRereadNumber(FichaField.Bolos, { text: '4', confidence: 85 }))).toEqual(['revisar']);
-    expect(bolos(reading.withRereadNumber(FichaField.Bolos, { text: '4', confidence: 84 }))).toEqual([otherPass, 'revisar']);
-    expect(bolos(reading.withRereadNumber(FichaField.Bolos, { text: '14', confidence: 99 }))).toEqual([otherPass, 'revisar']);
-    expect(bolos(reading.withRereadNumber(FichaField.Bolos, { text: '', confidence: 99 }))).toEqual([otherPass, 'revisar']);
+    const all = [otherPass, unsureReading, 'revisar'];
+    expect(bolos(reading.withRereadNumber(FichaField.Bolos, { text: '4', confidence: 84 }))).toEqual(all);
+    expect(bolos(reading.withRereadNumber(FichaField.Bolos, { text: '14', confidence: 99 }))).toEqual(all);
+    expect(bolos(reading.withRereadNumber(FichaField.Bolos, { text: '', confidence: 99 }))).toEqual(all);
   });
 
   it('completing takes the source of what it borrows', () => {

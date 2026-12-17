@@ -61,16 +61,16 @@ las variantes `frame`: dónde está la ficha en la pantalla, de la franja del t�
 
 ## Resultado actual
 
-Node 24, un worker de tesseract.js 7 con el modelo `spa` rápido:
+Node 24 con ONNX Runtime nativo y los modelos de `public/paddle` (lee lo mismo que el wasm del
+navegador, que tarda más: unos 330 ms por ficha en Chrome con cuatro hilos):
 
 | Variante | Fichas enteras | Campos bien | Mal sin aviso | Avisos de más | Mediana |
 | -------- | -------------- | ----------- | ------------- | ------------- | ------- |
-| png      | 32/41          | 360/369     | 3             | 22            | 262 ms  |
-| small    | 29/40          | 347/360     | 1             | 53            | 540 ms  |
-| large    | 39/40          | 358/360     | 0             | 12            | 281 ms  |
-| jpeg     | 31/40          | 351/360     | 4             | 42            | 277 ms  |
-| frame    | 31/40          | 350/360     | 1             | 19            | 271 ms  |
+| png      | 39/41          | 367/369     | 1             | 7             | 180 ms  |
+| small    | 39/40          | 359/360     | 0             | 3             | 160 ms  |
+| large    | 40/40          | 360/360     | 0             | 5             | 271 ms  |
+| jpeg     | 36/40          | 356/360     | 1             | 8             | 182 ms  |
+| frame    | 40/40          | 360/360     | 0             | 5             | 179 ms  |
 
-Casi todo lo que queda mal es el código: con esta letra el OCR lee a veces la G como O, igual en la
-tabla que bajo la foto, y entonces no hay nada que lo delate. Por eso la app enseña siempre el
-recorte del código junto al campo.
+Lo que queda mal son números de las filas de ByC y BOLO, junto al icono rojo de alerta: casi
+todos salen marcados; dos (un 7 leído como 4 y un 9 como 3) salen con confianza y sin aviso.

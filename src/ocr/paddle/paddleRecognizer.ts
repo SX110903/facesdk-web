@@ -80,6 +80,11 @@ export class PaddleRecognizer implements TextRecognizer {
     });
   }
 
+  /** Abre los dos modelos antes de la primera lectura. */
+  async warmUp(): Promise<void> {
+    await this.open();
+  }
+
   private inTurn<T>(work: () => Promise<T>): Promise<T> {
     const result = this.turn.then(work);
     this.turn = result.catch(() => undefined);
