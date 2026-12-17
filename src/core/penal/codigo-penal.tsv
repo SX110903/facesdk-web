@@ -1,0 +1,158 @@
+# Código Penal de San Andreas (GTAHUB): artículos y sanciones.
+# Copiado de la hoja pública «[GTAHUB] Código Penal Público» el 16/11/2026.
+# Un artículo por línea y las columnas separadas por un tabulador:
+# número, delito, multa, cárcel y gravedad (LEVE, MODERADO, GRAVE o FEDERAL).
+# La hoja no dice en qué unidad va la cárcel: el número se copia tal cual.
+1.1	Exceso de Velocidad	$3,400	0	LEVE
+1.2	Estacionamiento Indebido	$1,700	0	LEVE
+1.3	Carreras Ilegales	$8,500	0	LEVE
+1.4	Conducción Temeraria	$5,100	0	LEVE
+1.5	Maniobrar sin las medidas de seguridad pertinentes	$1,700	0	LEVE
+1.6	Portar neones prendidos en circulación	$8,500	0	LEVE
+1.7	Conducir sin licencia	$2,550	0	LEVE
+1.8	Conducir en dirección contraria	$5,100	0	LEVE
+1.9	Licencias de piloto	$1,000	0	LEVE
+1.10	Operación imprudente de una aeronave	$1,000	0	LEVE
+1.11	Zonas de vuelo restringidas	$1,000	0	LEVE
+1.12	Conducir en estado de ebriedad, estupefacientes o distracción	$2,000	20	MODERADO
+1.13	Conducción temeraria aérea o marítima	$1,000	0	LEVE
+1.14	Evasión de la justicia causando perjuicios	$3,000	30	MODERADO
+1.15	Maniobrar sin la licencia de conducción pertinente	$2,550	20	MODERADO
+2.1	Hurto	$3,000	30	LEVE
+2.2	Robo	$3,000	30	MODERADO
+2.3	Robo a establecimiento leve	$3,000	30	MODERADO
+2.4	Robo a establecimiento moderado	$4,000	40	MODERADO
+2.5	Robo a establecimiento grave	$5,000	50	MODERADO
+2.6	Robo a la propiedad pública	$5,000	50	MODERADO
+2.7	Impago de Deudas	$3,000	30	LEVE
+2.8	Robo a propiedad privada	$3,000	30	MODERADO
+2.9	Allanamiento de Morada	$3,000	30	LEVE
+2.10	Fraude/Estafa	$4,000	40	MODERADO
+2.11	Robo a sucursal bancaria	$6,000	60	GRAVE
+2.12	Daños a la propiedad pública	$3,000	30	LEVE
+2.13	Tráfico de objetos robados	$12,000	120	MODERADO
+2.14	Daños a la propiedad privada	$3,000	30	LEVE
+2.15	Vandalismo	$3,000	30	LEVE
+2.16	Evasión de pago en multas	$3,000	30	LEVE
+2.17	Evasión de impuestos sobre las ventas	$3,000	30	LEVE
+2.18	Uso indebido de material proporcionado por el Estado	$12,000	120	MODERADO
+2.19	Robo a mano armada	$4,000	40	MODERADO
+2.20	Juego ilegal	$1,500	15	MODERADO
+2.21	Robo de vehiculo	$3,000	30	MODERADO
+2.22	Daños contra la propiedad intelectual	$1,500	15	LEVE
+3.1	Exhibicionismo	$1,500	15	MODERADO
+3.2	Abuso o profanación de un cadaver	$3,000	30	MODERADO
+3.3	Complicidad de Delito	$1,500	15	MODERADO
+3.4	Manifestación Ilegal	$3,000	30	LEVE
+3.5	Mal uso de las frecuencias de radio o líneas directas de seguridad pública o gubernamentales	$3,000	30	LEVE
+3.6	Rostro Oculto	$1,000	10	LEVE
+3.7	Incitar un motín	$3,000	30	MODERADO
+3.8	Cómplice de un motín	$1,500	15	MODERADO
+3.9	Asamblea ilegal	$1,500	15	LEVE
+3.10	Alteración del orden público	$3,000	30	LEVE
+4.1	Crueldad animal	$4,000	40	MODERADO
+4.2	Extorsión o Coacción	$4,000	40	MODERADO
+4.3	Tentativa de Asesinato	$4,000	40	GRAVE
+4.4	Homicidio	$12,000	120	GRAVE
+4.5	Homicidio en primer grado	$18,000	180	GRAVE
+4.6	Homicidio en segundo grado	$16,000	160	GRAVE
+4.7	Homicidio en tercer grado	$14,000	140	GRAVE
+4.8	Asesinato	$12,000	120	GRAVE
+4.9	Intento de Secuestro	$6,000	60	GRAVE
+4.10	Agresión sexual	$6,000	60	GRAVE
+4.11	Secuestro	$12,000	120	GRAVE
+4.12	Tortura	$12,000	120	GRAVE
+4.13	Violación	$12,000	120	GRAVE
+4.14	Captura, tenencia o afectación de especie protegida	—	—	MODERADO
+5.1	Agresión	$3,000	30	MODERADO
+5.2	Amenazas	$3,000	30	MODERADO
+5.3	Evasión de Responsabilidades	$3,000	30	MODERADO
+5.5	Acoso	$1,000	10	MODERADO
+5.6	Omisión al deber de Socorro	$1,000	10	MODERADO
+5.7	Peleas callejeras o ilegales	$1,000	10	MODERADO
+5.8	Injurias y Calumnias	$1,500	15	LEVE
+5.9	Chantaje	$2,000	20	MODERADO
+5.10	Suplantación de identidad	$3,000	30	MODERADO
+5.11	Falsedad Documental	$3,000	30	MODERADO
+6.1	Venta de alcohol a menores de edad	$1,500	15	MODERADO
+6.2	Comercialización ilegal de alcohol	$2,000	20	MODERADO
+6.3	Posesión de tejido corporal humano	$2,000	20	GRAVE
+6.4	Posesión ilegal de sustancias estupefacientes	$2,000	20	MODERADO
+6.5	Posesión ilegal de sustancias estupefacientes con intención de venta	$3,000	30	GRAVE
+6.6	Venta de drogas legales	$2,000	20	GRAVE
+6.7	Contaminación en la vía pública	$1,500	15	LEVE
+6.8	Transitar bajo la influencia de una sustancia controlada	$2,000	20	MODERADO
+6.9	Intoxicación pública	$2,000	20	LEVE
+6.10	Tráfico de drogas	$2,000	20	GRAVE
+7.1	Vigilantismo	$2,000	20	MODERADO
+7.2	Ignorar citaciones judiciales	$2,000	20	MODERADO
+7.3	Hacer caso omiso a las indicaciones judiciales	$2,000	20	MODERADO
+7.4	Denuncia Falsa	$3,000	30	MODERADO
+7.5	Falso Testimonio	$3,000	30	MODERADO
+7.6	Realizar un ejercicio sin la titulación pertinente	$2,000	20	MODERADO
+7.7	Soborno	$6,000	60	GRAVE
+7.8	Agresión a un funcionario público	$3,000	30	GRAVE
+7.9	Irrumpir en infraestructuras gubernamentales	$3,000	30	GRAVE
+7.10	Encubrimiento de un delito	$3,000	30	MODERADO
+7.11	Intento de Soborno	$3,000	30	MODERADO
+7.13	Huida de la Justicia	$2,000	20	MODERADO
+7.14	Resistencia al arresto	$2,000	20	MODERADO
+7.15	Desobediencia a la Justicia	$3,000	30	MODERADO
+7.16	Obstrucción de la justicia	$3,000	30	MODERADO
+7.17	Resistencia a la identificación	$1,000	10	MODERADO
+8.1	Robo a sucursal bancaria federal	$6,000	60	FEDERAL
+8.2	Lavado de dinero	$6,000	60	FEDERAL
+8.3	Manipulación de pruebas	$6,000	60	FEDERAL
+8.4	Crimen organizado	$1,000	10	FEDERAL
+8.5	Fuga de una estructura penitenciaria	$12,000	120	FEDERAL
+8.6	Homicidio a funcionario publico	$12,000	120	FEDERAL
+8.7	Tentativa de Asesinato a un funcionario público	$12,000	120	FEDERAL
+8.8	Asesinato Múltiple	$12,000	120	FEDERAL
+8.9	Homicidio Múltiple	$12,000	120	FEDERAL
+8.10	Fabricación de narcóticos	$3,000	30	FEDERAL
+8.11	Tráfico de estupefacientes	$3,000	30	FEDERAL
+8.12	Poseer un lugar con el propósito de vender o distribuir	$3,000	30	FEDERAL
+8.13	Terrorismo	$20,000	200	FEDERAL
+8.14	Tentativa de Asesinato Múltiple	$10,000	100	FEDERAL
+8.15	Malversación de fondos economicos o desfalco	$6,000	60	FEDERAL
+8.16	Estafa sistemática	$6,000	60	FEDERAL
+8.17	Suplantacion de identidad gubernamental	$6,000	60	FEDERAL
+8.18	Conspiración	$6,000	60	FEDERAL
+8.19	Irrumpir en infraestructuras federales	$6,000	60	FEDERAL
+8.20	Espionaje	$6,000	60	FEDERAL
+8.21	Asesinato a un funcionario público	$12,000	120	FEDERAL
+8.22	Secuestro a un funcionario público	$20,000	200	FEDERAL
+8.23	Tortura a un funcionario público	$20,000	200	FEDERAL
+8.24	Porte de armas largas de fuego	$2,000	20	FEDERAL
+8.25	Esclavitud	$3,000	30	FEDERAL
+8.26	Tráfico de influencias	$2,000	20	FEDERAL
+8.27	Abuso de autoridad	$3,000	30	FEDERAL
+8.28	Venta de material gubernamental	$20,000	200	FEDERAL
+8.29	Desertar del servicio militar	$3,000	30	FEDERAL
+8.30	Absentismo del servicio militar	$3,000	30	FEDERAL
+8.31	Falso Testimonio	$6,000	60	FEDERAL
+8.32	Proxenetismo	$4,500	45	FEDERAL
+8.33	Falsificación de Documentos Gubernamentales	$6,000	60	FEDERAL
+8.34	Robo a instituciones federales	$6,000	60	FEDERAL
+8.35	Aceptación de Soborno	$6,000	60	FEDERAL
+8.36	Manipulación de pruebas	$6,000	60	FEDERAL
+8.37	Neglicencia médica	$4,000	40	FEDERAL
+8.38	Difusión de información confidencial	$6,000	60	FEDERAL
+8.39	Encubrimiento de un delito por parte del funcionariado	$6,000	60	FEDERAL
+8.40	Omisión al deber de Socorro	$4,000	40	FEDERAL
+8.41	Consumo de alcohol o sustancias estupefacientes en servicio	$3,000	30	FEDERAL
+8.42	Intento de Secuestro a un funcionario público	$6,000	60	FEDERAL
+8.43	Tráfico de drogas a gran escala	$12,000	120	FEDERAL
+8.44	Tráfico de armas de fuego de gran calibre	$20,000	200	FEDERAL
+8.45	Uso indebido de material gubernamental por parte de un funcionario público	$12,000	120	FEDERAL
+9.1	Exhibir un arma de fuego o un arma blanca	$3,000	30	MODERADO
+9.2	Portar un arma de fuego o algun componente relacionado	$3,000	30	MODERADO
+9.3	Posesión de modificaciones de armas	$3,000	30	MODERADO
+9.4	Posesión de una armadura corporal ilegal	$1,000	10	MODERADO
+9.5	Posesión de una armadura corporal para fines delictivos	$1,500	15	MODERADO
+9.6	Asalto con arma mortal	$1,500	15	GRAVE
+9.7	Posesión de armas de fuego ilegales	$1,500	15	MODERADO
+9.8	Transferencia o venta ilegal de un arma de fuego	$2,000	20	GRAVE
+9.9	Tráfico de armas de fuego	$3,000	30	GRAVE
+9.10	Posesión de arma blanca superior a 2 pulgadas o arma contundente	$2,000	20	LEVE
+9.11	Portar un arma de fuego bajo efectos de embriaguez y/o sustancias estupefacientes	$3,000	30	MODERADO
