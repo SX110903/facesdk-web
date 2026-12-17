@@ -157,8 +157,21 @@ un icono del juego (la voz, el estado) pegado al recuadro que tapa el logo pasab
 perdía la foto y el nombre, se alargaba por la derecha hasta el juego y no avisaba. Con iconos
 blancos, grises y rojos de 36 px junto a un recuadro negro, gris o translúcido, 546 campos salían mal
 sin aviso en 108 capturas. Ahora ese tramo ha de ser azul en su mayor parte y salen 0. Las fichas sin
-tapar, de x0,76 a x1,5 y de PNG a JPEG de calidad 50, se reconocen igual que antes, y con filtros de
-color fríos, cálidos o desaturados fallan las mismas que antes.
+tapar, de x0,76 a x1,5 y de PNG a JPEG de calidad 50, se reconocen igual que antes, y con filtros
+fríos o desaturados el logo sigue siendo azul.
+
+Con un filtro cálido fuerte sobre toda la captura (el azul al 72 % o menos, el balance de blancos un
+20 % hacia el rojo, sepia al 35 %), la barra sigue amarilla pero el logo deja de ser azul. Si a la
+izquierda de ese tramo se ve el margen de la ventana y el extremo derecho no se ve tapado, puede ser
+el logo bajo el filtro con un recuadro del color del fondo sobre el derecho, o un icono pegado a un
+recuadro así sobre el logo: no se sabe qué lado falta, así que se alarga por los dos y se avisa. Antes
+se tomaba por un icono y se cortaban los valores sin avisar. Leídas con el OCR, en 48 capturas por
+filtro con un recuadro sobre el extremo derecho, los campos mal sin aviso eran 41 con el azul al
+70 %, 31 a 3400 K, 21 con el balance un 20 % cálido y 35 con sepia al 40 %; ahora son 0, 0, 0 y 2,
+los mismos que sin mirar el color. A cambio, con esos filtros avisan de 46 a 48 de las 48, y un icono
+blanco, gris o rojo pegado a un recuadro del color del fondo, que antes salía bien, ahora avisa. Un
+icono azul o gris azulado de más de medio alto junto al recuadro que tapa el logo sigue pasando por
+él.
 
 Leídas con el OCR, en una muestra de 1843 de esas capturas que da más peso a las difíciles, con una
 de cada diez de las de JPEG: campos mal sin aviso, de 314 a 18, y fotos, de 68 a 1; campos marcados,

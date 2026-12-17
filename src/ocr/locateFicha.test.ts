@@ -142,6 +142,23 @@ describe('locateFicha', () => {
     expect(located?.unknownEnd).toBe(false);
   });
 
+  it('keeps the values and warns when a warm filter takes the blue out of the logo and a box the color of the window covers the right end', () => {
+    const frame = noisyFrame(5);
+    const context = frame.getContext('2d');
+    context.drawImage(new FichaImage().toCanvas(), 500, 300);
+    context.fillStyle = 'rgb(18, 18, 18)';
+    context.fillRect(500 + BarLeft + BarWidth - 150, 200, 400, 100 + BarTop + BarHeight + 6);
+    // Un filtro de modo noche sobre toda la imagen: el azul al 70 %. La barra sigue amarilla, pero el
+    // logo ya no es azul, y el recuadro no se distingue del margen: no se sabe qué extremo falta.
+    const image = fromCanvas(frame);
+    const night = new RgbaImage(image.width, image.height, image.data.map((value, i) => (i % 4 === 2 ? value * 0.7 : value)));
+
+    const located = locateFicha(night);
+    expect(located?.area.x).toBeLessThanOrEqual(500 + BarLeft + 4);
+    expect(located?.area.right).toBeGreaterThanOrEqual(500 + BarLeft + BarWidth - 4);
+    expect(located?.unknownEnd).toBe(true);
+  });
+
   it.each([
     ['black', 'rgb(0, 0, 0)'],
     ['a notification card', 'rgb(35, 35, 40)'],

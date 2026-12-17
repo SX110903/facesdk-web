@@ -209,8 +209,10 @@ function widened(image: RgbaImage, bar: Bar): { x: number; right: number; unknow
     return { x: bar.x, right: bar.right, unknownEnd: false };
   }
 
-  if (hasLogo(image, bar)) {
-    return { x: bar.x, right: Math.min(image.width, bar.right + missing), unknownEnd: false };
+  const logo = logoAt(image, bar);
+  const whole = Math.min(image.width, bar.right + missing);
+  if (logo === 'blue') {
+    return { x: bar.x, right: whole, unknownEnd: false };
   }
 
   // A x1 aún cae dentro de los 17 px de fondo que hay entre la barra y la de desplazamiento. Medio
@@ -224,22 +226,27 @@ function widened(image: RgbaImage, bar: Bar): { x: number; right: number; unknow
   // tapa también el extremo derecho, como un recuadro del color del fondo, que junto a la barra no
   // se distingue del margen. Por eso se alarga por la derecha y, si no se ve tapada, se avisa.
   const atEdge = bar.x < reach;
+  // Lo mismo si donde va el logo hay algo de su tamaño que no es azul y a su izquierda se ve el margen
+  // de la ventana: es el logo bajo un filtro que le quita el azul (cálido, sepia, modo noche), con el
+  // extremo derecho bajo un recuadro del color del fondo, o un icono del juego pegado a uno así que
+  // tapa el logo.
+  const unsure = !right && logo === 'other' && !isCovered(image, bar, bar.x - reach);
   const x = Math.max(0, bar.x - missing);
-  const end = right || atEdge ? Math.min(image.width, bar.right + missing) : bar.right;
+  const end = right || atEdge || unsure ? whole : bar.right;
   // Si la barra acaba en el borde derecho de la imagen, por ahí no se añade nada ni hay nada que adivinar.
-  return { x, right: end, unknownEnd: atEdge ? !right : right && rightMargin < image.width };
+  return { x, right: end, unknownEnd: atEdge ? !right : unsure || (right && rightMargin < image.width) };
 }
 
 /**
- * Si el logo redondo del extremo izquierdo de la barra está a la vista: en la fila del medio, en los
- * dos primeros altos y tras algo de amarillo, un tramo sin amarillo de al menos medio alto, azul en
- * su mayor parte. Las letras del título dejan huecos de menos de un cuarto, y un icono del juego
- * pegado al recuadro que tapa el logo (la voz, el estado) es blanco, gris o rojo. Lo que no es
- * amarillo desde el mismo comienzo no cuenta: así empieza también la barra junto al borde de un
- * recuadro translúcido, apagada y manchada por el JPEG, y junto a un logo cortado por el borde de
- * la imagen.
+ * Lo que hay donde va el logo redondo del extremo izquierdo de la barra: en la fila del medio, en
+ * los dos primeros altos y tras algo de amarillo, el primer tramo sin amarillo de al menos medio
+ * alto. Si es azul en su mayor parte, es el logo ('blue'); si no, puede ser un icono del juego
+ * pegado al recuadro que tapa el logo, blanco, gris o rojo, o el logo bajo un filtro cálido
+ * ('other'). Las letras del título dejan huecos de menos de un cuarto. Lo que no es amarillo desde
+ * el mismo comienzo no cuenta: así empieza también la barra junto al borde de un recuadro
+ * translúcido, apagada y manchada por el JPEG, y junto a un logo cortado por el borde de la imagen.
  */
-function hasLogo(image: RgbaImage, bar: Bar): boolean {
+function logoAt(image: RgbaImage, bar: Bar): 'blue' | 'other' | 'none' {
   const height = bar.bottom - bar.y;
   const y = bar.y + (height >> 1);
   let yellow = false;
@@ -257,16 +264,16 @@ function hasLogo(image: RgbaImage, bar: Bar): boolean {
       }
 
       if (run >= height / 2) {
-        return blue >= run / 2;
+        return blue >= run / 2 ? 'blue' : 'other';
       }
     }
   }
 
-  return false;
+  return 'none';
 }
 
-// El azul del logo: (70, 90, 140) en la captura de ejemplo. Con el filtro frío o desaturado que
-// aún deja ver la barra, sigue unos 50 niveles más azul que rojo.
+// El azul del logo: (70, 90, 140) en la captura de ejemplo. Con un filtro frío o desaturado sigue
+// unos 50 niveles más azul que rojo; con uno cálido fuerte baja de 30.
 function isLogoBlue(image: RgbaImage, x: number, y: number): boolean {
   const i = (y * image.width + x) * 4;
   return image.data[i + 2]! - image.data[i]! >= MinLogoBlue;
