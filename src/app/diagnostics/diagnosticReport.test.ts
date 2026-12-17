@@ -11,9 +11,13 @@ describe('DiagnosticReport', () => {
     expect(DiagnosticReport.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it('the issue link carries the version in the title', () => {
-    expect(DiagnosticReport.issueUrl.startsWith('https://github.com/SX110903/facesdk-web/issues/new?title=')).toBe(true);
-    expect(DiagnosticReport.issueUrl).toContain(encodeURIComponent('Problema con Tai web ' + DiagnosticReport.version));
+  it('the issue link opens the error form with the title and the version filled in', () => {
+    const url = new URL(DiagnosticReport.issueUrl);
+
+    expect(url.origin + url.pathname).toBe('https://github.com/SX110903/facesdk-web/issues/new');
+    expect(url.searchParams.get('template')).toBe('error.yml');
+    expect(url.searchParams.get('title')).toBe('Problema con Tai web ' + DiagnosticReport.version);
+    expect(url.searchParams.get('version')).toBe(DiagnosticReport.version);
   });
 
   it('the summary has the environment and the engine state only', () => {

@@ -1,5 +1,5 @@
 Inter (https://github.com/rsms/inter), copyright 2016-2023 The Inter Project Authors.
-Se incluye solo para dibujar las fichas de los tests, bajo la SIL Open Font License 1.1:
+Es la letra de la página y de los documentos, y se incluye bajo la SIL Open Font License 1.1:
 
 PREAMBLE
 The goals of the Open Font License (OFL) are to stimulate worldwide

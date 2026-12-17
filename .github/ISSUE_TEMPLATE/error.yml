@@ -1,0 +1,39 @@
+name: Error
+description: Algo no funciona como debería.
+labels: [bug]
+body:
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: Qué pasó
+      description: Pasos para reproducirlo, si los conoces.
+    validations:
+      required: true
+
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué esperabas
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Tai web
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostico
+    attributes:
+      label: Informe de diagnóstico
+      description: |
+        «Informar de un problema» lo copia al portapapeles: pégalo aquí con Ctrl+V. Lleva el navegador y el estado del lector, nada de la ficha. Revísalo antes de enviarlo.
+      render: text
+
+  - type: markdown
+    attributes:
+      value: |
+        Este issue es público. No adjuntes capturas con datos de jugadores reales salvo que estén de acuerdo en que se publiquen.

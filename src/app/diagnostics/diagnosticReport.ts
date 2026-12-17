@@ -10,8 +10,12 @@ export class DiagnosticReport {
   /** La de package.json; una prueba avisa si dejan de coincidir. */
   static readonly version = version;
 
+  /** El formulario de error del repositorio, con el título y la versión ya puestos. */
   static readonly issueUrl =
-    'https://github.com/SX110903/facesdk-web/issues/new?title=' + encodeURIComponent(`Problema con Tai web ${version}`);
+    'https://github.com/SX110903/facesdk-web/issues/new?template=error.yml&title=' +
+    encodeURIComponent(`Problema con Tai web ${version}`) +
+    '&version=' +
+    version;
 
   /**
    * El último estado puede nombrar a la persona, como el nombre del PDF guardado: lo que la
