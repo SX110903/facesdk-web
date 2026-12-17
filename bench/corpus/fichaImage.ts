@@ -16,6 +16,11 @@ export const BarLeft = 6;
 export const BarWidth = FichaWidth - 42;
 export const LastPanelBottom = 425;
 
+/** Donde dibuja la foto, para comprobar el recorte que va al informe. */
+export const PhotoLeft = 88;
+export const PhotoTop = 130;
+export const PhotoSide = 230;
+
 // El MDC usa una sans geométrica muy parecida a Inter. La fuente va con el banco para que la
 // ficha salga igual en cualquier equipo; con la que haya en el sistema el OCR cambia.
 const fonts = join(import.meta.dirname, 'fonts');
@@ -90,9 +95,9 @@ export class FichaImage {
   }
 
   private drawPhoto(context: SKRSContext2D): void {
-    const left = 88;
-    const top = 130;
-    const side = 230;
+    const left = PhotoLeft;
+    const top = PhotoTop;
+    const side = PhotoSide;
 
     if (this.brokenPhoto) {
       write(context, 'Editar ficha', left + side / 2, top + side / 2, `12px ${Regular}`, Text, 'center');

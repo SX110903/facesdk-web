@@ -38,6 +38,11 @@ const headings = ['mobile data computer', 'ficha gubernamental', 'informacion pe
 // si el OCR pierde la primera palabra ("ByC", "Nº").
 const maxLabelDrift = 4;
 
+// En la captura medida, de lo alto del nombre a lo alto del código de debajo hay 25 px; la foto
+// mide 230 de lado y acaba 17 px por encima del nombre.
+const photoSidePerPitch = 230 / 25;
+const photoGapPerPitch = 17 / 25;
+
 /**
  * Saca los datos de la Ficha Gubernamental a partir del OCR de una captura.
  *
@@ -84,7 +89,7 @@ export class FichaReader {
     }
 
     doubts.push(...unsureValues(page, sources));
-    const photo = name !== null && ficha.photoLoaded ? photoAbove(name) : null;
+    const photo = name !== null && ficha.photoLoaded ? photoAbove(name, caption) : null;
     return new FichaReading(ficha, doubts, rowsToRetry(ficha, labels, phrases), photo, sources, caption?.bounds ?? null);
   }
 
@@ -112,14 +117,18 @@ function overlaps(a: Box, b: Box): boolean {
 }
 
 /**
- * Dónde cae la foto: un cuadrado centrado sobre el nombre, separado de él por una altura
- * de letra. El lado, 13 veces la altura del nombre, sale de medir capturas reales; es una
- * aproximación que la app ajusta luego mirando los píxeles.
+ * Dónde cae la foto: un cuadrado centrado sobre el nombre. Se mide con la distancia del nombre
+ * al código de debajo, que no cambia con las letras. El alto del nombre sí: una g o una tilde lo
+ * estiran, el OCR por líneas le junta a veces el código, y con una foto estimada de más el
+ * recorte acababa en la barra amarilla. Sin ese código, 13 veces el alto del nombre, lo que se
+ * midió con Tesseract. Es una aproximación que la app ajusta luego mirando los píxeles.
  */
-function photoAbove(name: Phrase): Box {
+function photoAbove(name: Phrase, caption: Phrase | null): Box {
   const h = name.bounds.height;
-  const side = h * 13;
-  return new Box(name.bounds.centerX - side / 2, name.bounds.y - h - side, side, side);
+  const pitch = caption === null ? 0 : caption.bounds.y - name.bounds.y;
+  // Un código a más de dos alturas del nombre no es el que va debajo de él.
+  const [side, gap] = pitch > 0 && pitch < 2 * h ? [pitch * photoSidePerPitch, pitch * photoGapPerPitch] : [h * 13, h];
+  return new Box(name.bounds.centerX - side / 2, name.bounds.y - gap - side, side, side);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OcrPage, OcrWord } from '../ocr/ocrPage';
+import { Box, OcrPage, OcrWord } from '../ocr/ocrPage';
 import { Ficha, FichaField, FichaFields, Sex } from './ficha';
 import { FichaReader } from './fichaReader';
 import { unsureReading } from './fichaReading';
@@ -80,6 +80,20 @@ describe('FichaReader', () => {
     expectInRange(photo!.centerX, 190, 220);
     expectInRange(photo!.bottom, 345, 370);
     expectInRange(photo!.width, 200, 320);
+  });
+
+  // PaddleOCR mide la línea entera: con una g, el recuadro del nombre baja hasta tocar el código.
+  // Con el lado sacado del alto del nombre salía una foto de 364 px que se comía la barra amarilla.
+  it('places the photo by the code under the name, not by how tall the name was read', () => {
+    const page = new MdcCapture({ name: 'Noelia Ortega' }).toPage();
+    const tall = page.words.map((w) => (w.bounds.y === 377 ? new OcrWord(w.text, new Box(w.bounds.x, 377, w.bounds.width, 28)) : w));
+
+    const photo = FichaReader.read(new OcrPage(tall, page.width, page.height)).photo;
+
+    expect(photo).not.toBeNull();
+    expectInRange(photo!.centerX, 190, 220);
+    expectInRange(photo!.bottom, 350, 370);
+    expectInRange(photo!.width, 210, 250);
   });
 
   it('has no photo when the ficha does not load it', () => {

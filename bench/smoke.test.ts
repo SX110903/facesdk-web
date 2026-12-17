@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CaptureReader } from '../src/core/fichas/captureReader';
 import { Ficha, FichaField } from '../src/core/fichas/ficha';
+import { Box } from '../src/core/ocr/ocrPage';
+import { FacePhoto } from '../src/documents/facePhoto';
 import { cropImage } from '../src/ocr/raster';
 import { locateFicha } from '../src/ocr/locateFicha';
+import { BarLeft, PhotoLeft, PhotoSide, PhotoTop } from './corpus/fichaImage';
 import type { CorpusEntry } from './corpus/generate';
 import { createNodeRecognizer, loadRgba, repositoryRoot } from './nodeOcr';
 
@@ -50,9 +53,12 @@ describe.runIf(process.env['TAI_BENCH'] === '1')('reading with PaddleOCR', () =>
     const results = new Map<string, { read: number; fields: number; silent: number; extra: number; times: number[] }>();
     const wrong: string[] = [];
     const alarms = new Map<string, number>();
+    const photoMisses: string[] = [];
 
     for (const entry of entries) {
       let capture = await loadRgba(join(corpus, entry.file));
+      // Dónde empieza lo que se lee dentro de la ficha dibujada.
+      let origin = { x: 0, y: 0 };
       const started = performance.now();
       if (entry.variant === 'frame') {
         const area = locateFicha(capture);
@@ -61,11 +67,25 @@ describe.runIf(process.env['TAI_BENCH'] === '1')('reading with PaddleOCR', () =>
         const edges = [area!.x - x, area!.y - y, area!.right - x - width, area!.bottom - y - height];
         expect(Math.max(...edges.map(Math.abs)), `${entry.file}: ${edges.join(', ')}`).toBeLessThanOrEqual(4);
         capture = cropImage(capture, area!);
+        origin = { x: area!.x - x + BarLeft, y: area!.y - y };
       }
 
       const reading = await reader.read(capture);
       const { ficha } = reading;
       const elapsed = performance.now() - started;
+
+      // Una foto estimada muy grande acababa recortando la barra amarilla en vez de la cara.
+      if (entry.truth.photoLoaded) {
+        const scale = entry.variant === 'small' ? 0.75 : entry.variant === 'large' ? 1.5 : 1;
+        const side = PhotoSide * scale;
+        const drawn = new Box(PhotoLeft * scale - origin.x, PhotoTop * scale - origin.y, side, side);
+        const photo = reading.photo === null ? null : FacePhoto.crop(capture, reading.photo);
+        const fits = photo !== null && Math.abs(photo.width - side) <= 3 && Math.abs(photo.height - side) <= 3;
+        if (reading.photo === null || overlap(reading.photo, drawn) < 0.75 || !fits) {
+          const estimate = reading.photo === null ? 'ninguna' : [reading.photo.x, reading.photo.y, reading.photo.width].map(Math.round).join(', ');
+          photoMisses.push(`${entry.file}: estimada en ${estimate}, recorte de ${photo?.width}x${photo?.height}`);
+        }
+      }
       const truth = new Ficha(entry.truth);
       const misread = fields.filter((field) => ficha[field] !== truth[field]);
       if (ficha.photoLoaded !== truth.photoLoaded) {
@@ -99,8 +119,16 @@ describe.runIf(process.env['TAI_BENCH'] === '1')('reading with PaddleOCR', () =>
     );
     // La salida de las pruebas se pierde entre el resto; el informe queda junto al corpus.
     writeFileSync(join(corpus, 'informe.txt'), [...lines, '', ...[...alarms].map(([key, n]) => `${n} avisos de más en ${key}`), '', ...wrong].join('\n') + '\n');
+    expect(photoMisses).toEqual([]);
   });
 });
+
+/** Cuánto se solapan dos recuadros: el área común entre el área de los dos juntos. */
+function overlap(a: Box, b: Box): number {
+  const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.x, b.x));
+  const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y));
+  return (width * height) / (a.width * a.height + b.width * b.height - width * height);
+}
 
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
