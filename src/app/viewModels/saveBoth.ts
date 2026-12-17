@@ -1,6 +1,6 @@
 import { Confirmation } from '../dialogs/confirmation';
-import type { Dialogs, SavedFile } from '../dialogs/dialogs';
-import { messageOf } from './exportableDocument';
+import type { Dialogs, SaveTarget } from '../dialogs/dialogs';
+import { ExportableDocument, messageOf } from './exportableDocument';
 import type { ReportViewModel } from './reportViewModel';
 import { type ShowStatus, StatusKind } from './statusKind';
 import type { WarrantRequestViewModel } from './warrantRequestViewModel';
@@ -16,9 +16,14 @@ export interface BothDocuments {
 
 /**
  * Guarda juntos el informe y la solicitud en PDF. Van en una sola petición para que el
- * navegador no pida permiso dos veces ni se quede uno de los dos sin guardar.
+ * navegador no pida permiso dos veces. Mientras se guardan, ninguno de los dos se copia ni se
+ * guarda por su cuenta.
  */
-export async function saveBothDocuments({ report, warrant, dialogs, complete, showStatus }: BothDocuments): Promise<void> {
+export async function saveBothDocuments(both: BothDocuments): Promise<void> {
+  await ExportableDocument.whileBusy([both.report, both.warrant], () => save(both));
+}
+
+async function save({ report, warrant, dialogs, complete, showStatus }: BothDocuments): Promise<void> {
   if (!(await complete())) {
     showStatus('Los dos documentos se generarán cuando tengan todos los datos.', StatusKind.Info);
     return;
@@ -29,35 +34,38 @@ export async function saveBothDocuments({ report, warrant, dialogs, complete, sh
     return;
   }
 
-  const files: SavedFile[] = [];
-  for (const document of [report, warrant]) {
-    try {
-      files.push({ name: document.suggestedFileName('pdf'), blob: await document.toPdf() });
-    } catch (error) {
-      document.saveFailed('PDF', error);
-      return;
-    }
-  }
-
+  // La carpeta se elige antes de dibujar nada, como en escritorio: el selector solo se abre nada
+  // más hacer clic, y dibujar las dos hojas puede tardar más de lo que el navegador espera.
+  let target: SaveTarget | null;
   try {
-    if (!(await dialogs.saveFiles(files))) {
-      return;
-    }
+    target = await dialogs.saveFiles([report, warrant].map((document) => ({ name: document.suggestedFileName('pdf') })));
   } catch (error) {
     showStatus('No he podido guardar los PDF: ' + messageOf(error), StatusKind.Error);
     return;
   }
 
-  const [reportName, warrantName] = files.map((file) => file.name);
-  report.saved('PDF', reportName);
-  warrant.saved('PDF', warrantName);
+  if (target === null) {
+    return;
+  }
+
+  const [reportFile, warrantFile] = target.files;
+  if (!(await report.writePdfAsync(reportFile))) {
+    return;
+  }
+
+  if (!(await warrant.writePdfAsync(warrantFile))) {
+    showStatus('Solo se ha guardado el informe. ' + warrant.feedback, StatusKind.Error);
+    return;
+  }
+
+  const place = target.folder === null ? '' : ` en «${target.folder}»`;
   if (warrant.needsCorroboration) {
     showStatus(
-      'Guardados los dos PDF. La solicitud solo se apoya en el reconocimiento facial, que no es prueba autónoma: añade otra prueba si la tienes.',
+      `Guardados los dos PDF${place}. La solicitud solo se apoya en el reconocimiento facial, que no es prueba autónoma: añade otra prueba si la tienes.`,
       StatusKind.Warning,
     );
   } else {
-    showStatus(`Guardados: ${reportName} y ${warrantName}.`, StatusKind.Success);
+    showStatus(`Guardados${place}: ${reportFile.name} y ${warrantFile.name}.`, StatusKind.Success);
   }
 }
 

@@ -1,5 +1,3 @@
-import html2canvas from 'html2canvas-pro';
-
 /** El doble de resolución, como el «Guardar PNG» de la web: se lee bien al ampliarlo. */
 export const scale = 2;
 
@@ -19,6 +17,8 @@ export async function renderSheetToPng(node: HTMLElement): Promise<Blob> {
   // ese evento salga: se le deja pasar delante.
   await new Promise((resolve) => setTimeout(resolve));
 
+  // Va en un archivo aparte, como cuenta loadExportLibraries en exportPdf.
+  const { default: html2canvas } = await import('html2canvas-pro');
   const canvas = await html2canvas(node, { scale, backgroundColor: '#FFFFFF', logging: false });
   return new Promise((resolve, reject) =>
     canvas.toBlob(

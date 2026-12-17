@@ -7,7 +7,7 @@ import { RgbaImage } from '../../core/ocr/rgbaImage';
 import type { OcrLine, TextRecognizer } from '../../core/ocr/textRecognizer';
 import { CaptureSource, InvalidCaptureException } from '../../ocr/captureSource';
 import type { Confirmation } from '../dialogs/confirmation';
-import type { Dialogs, SavedFile } from '../dialogs/dialogs';
+import type { Dialogs, SavedFile, SaveTarget } from '../dialogs/dialogs';
 import type { ClipboardAccess } from '../platform/clipboard';
 import { type CaptureRead, engineUnavailable, type ReadingEngine } from '../platform/readingEngine';
 import type { ScreenCapture } from '../platform/screenCapture';
@@ -55,11 +55,16 @@ export class FakeClipboard implements ClipboardAccess {
 export class FakeDialogs implements Dialogs {
   readonly asked: MissingDataViewModel[] = [];
   readonly confirmations: Confirmation[] = [];
-  readonly saved: (readonly SavedFile[])[] = [];
+  /** Lo escrito cada vez que se elige dónde guardar, con el nombre con el que ha quedado. */
+  readonly saved: { name: string; blob: Blob }[][] = [];
   fill: (data: MissingDataViewModel) => boolean = () => true;
   answer: (confirmation: Confirmation) => boolean = () => true;
-  /** False es cerrar el selector sin guardar. */
+  /** Se le pregunta al elegir dónde guardar. False es cerrar el selector sin guardar. */
   save: (files: readonly SavedFile[]) => boolean = () => true;
+  /** La carpeta que se elige para varios archivos. Null es un navegador que los descarga. */
+  folder: string | null = null;
+  /** El nombre que se escribe en el selector de un archivo suelto. Null deja el propuesto. */
+  rename: string | null = null;
 
   async askMissingData(data: MissingDataViewModel): Promise<boolean> {
     this.asked.push(data);
@@ -71,13 +76,18 @@ export class FakeDialogs implements Dialogs {
     return this.answer(confirmation);
   }
 
-  async saveFiles(files: readonly SavedFile[]): Promise<boolean> {
-    const accepted = this.save(files);
-    if (accepted) {
-      this.saved.push(files);
+  async saveFiles(files: readonly SavedFile[]): Promise<SaveTarget | null> {
+    if (!this.save(files)) {
+      return null;
     }
 
-    return accepted;
+    const written: { name: string; blob: Blob }[] = [];
+    this.saved.push(written);
+    const names = files.length === 1 && this.rename !== null ? [this.rename] : files.map((file) => file.name);
+    return {
+      folder: files.length > 1 ? this.folder : null,
+      files: names.map((name) => ({ name, emptied: files.length === 1, write: async (blob) => void written.push({ name, blob }) })),
+    };
   }
 }
 

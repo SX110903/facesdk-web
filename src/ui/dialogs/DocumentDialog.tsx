@@ -70,6 +70,7 @@ export function DocumentDialog({ main, kind, onClose }: { main: MainViewModel; k
           <button
             type="button"
             className="button primary"
+            aria-disabled={model.isBusy}
             onClick={() => perform(main, model.copyCommand.execute())}
             title="Copia el documento como imagen para pegarlo con Ctrl+V"
           >
@@ -79,6 +80,7 @@ export function DocumentDialog({ main, kind, onClose }: { main: MainViewModel; k
           <button
             type="button"
             className="button"
+            aria-disabled={model.isBusy}
             onClick={() => perform(main, model.savePdfAsync())}
             title="Guarda el documento como PDF de una página"
           >
@@ -88,6 +90,7 @@ export function DocumentDialog({ main, kind, onClose }: { main: MainViewModel; k
           <button
             type="button"
             className="button"
+            aria-disabled={model.isBusy}
             onClick={() => perform(main, model.savePngAsync())}
             title="Guarda el documento como imagen PNG"
           >
@@ -98,6 +101,7 @@ export function DocumentDialog({ main, kind, onClose }: { main: MainViewModel; k
             <button
               type="button"
               className="button"
+              aria-disabled={main.report.isBusy || main.warrant.isBusy}
               onClick={() => perform(main, main.saveBothCommand.execute())}
               title="Guarda el Informe TI y la solicitud en la carpeta que elijas"
             >

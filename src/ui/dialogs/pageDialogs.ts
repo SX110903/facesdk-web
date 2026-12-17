@@ -1,5 +1,5 @@
 import type { Confirmation } from '../../app/dialogs/confirmation';
-import type { Dialogs, SavedFile } from '../../app/dialogs/dialogs';
+import type { Dialogs, SavedFile, SaveTarget } from '../../app/dialogs/dialogs';
 import type { MissingDataViewModel } from '../../app/viewModels/missingDataViewModel';
 import { Observable } from '../../app/viewModels/observable';
 import { saveFiles } from '../browser/saveFiles';
@@ -29,7 +29,7 @@ export class PageDialogs extends Observable implements Dialogs {
     return new Promise((resolve) => this.enqueue({ kind: 'confirm', confirmation, resolve }));
   }
 
-  saveFiles(files: readonly SavedFile[]): Promise<boolean> {
+  saveFiles(files: readonly SavedFile[]): Promise<SaveTarget | null> {
     return saveFiles(files);
   }
 

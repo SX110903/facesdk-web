@@ -1,10 +1,10 @@
-import type { SavedFile } from '../../app/dialogs/dialogs';
+import type { SavedFile, SaveTarget } from '../../app/dialogs/dialogs';
 import { downloadBlob } from '../../documents/clipboardImage';
 
 // Los selectores de archivos y carpetas no están en los tipos del DOM: solo los tienen Chrome y Edge.
 type Writable = { write(data: Blob): Promise<void>; close(): Promise<void> };
-type FileHandle = { createWritable(): Promise<Writable> };
-type FolderHandle = { getFileHandle(name: string, options: { create: true }): Promise<FileHandle> };
+type FileHandle = { readonly name: string; createWritable(): Promise<Writable> };
+type FolderHandle = { readonly name: string; getFileHandle(name: string, options: { create: true }): Promise<FileHandle> };
 type Pickers = {
   showSaveFilePicker?: (options: {
     suggestedName: string;
@@ -20,42 +20,43 @@ const kinds: Record<string, { description: string; type: string }> = {
 
 /**
  * El «Guardar…» de escritorio: un archivo, donde elija el usuario; varios, en la carpeta que
- * elija. Donde el navegador no deja elegir, se descargan. False si cierra el selector.
+ * elija. Solo elige el sitio: el selector se abre nada más hacer clic, antes de dibujar los
+ * documentos, y cada archivo se escribe después. Donde el navegador no deja elegir, se
+ * descargan. Null si se cierra el selector.
  */
-export async function saveFiles(files: readonly SavedFile[]): Promise<boolean> {
+export async function saveFiles(files: readonly SavedFile[]): Promise<SaveTarget | null> {
   const pickers = window as unknown as Pickers;
   try {
     if (files.length === 1 && pickers.showSaveFilePicker) {
       const [file] = files;
-      await write(await pickers.showSaveFilePicker({ suggestedName: file.name, types: typesOf(file.name) }), file.blob);
-      return true;
+      const handle = await pickers.showSaveFilePicker({ suggestedName: file.name, types: typesOf(file.name) });
+      return { folder: null, files: [{ name: handle.name, emptied: true, write: (blob) => write(handle, blob) }] };
     }
 
     if (files.length > 1 && pickers.showDirectoryPicker) {
       const folder = await pickers.showDirectoryPicker({ id: 'documentos', mode: 'readwrite' });
-      for (const file of files) {
-        await write(await folder.getFileHandle(file.name, { create: true }), file.blob);
-      }
-
-      return true;
+      return {
+        folder: folder.name,
+        files: files.map(({ name }) => ({
+          name,
+          write: async (blob) => write(await folder.getFileHandle(name, { create: true }), blob),
+        })),
+      };
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
-      return false;
+      return null;
     }
 
-    // El selector solo se abre en el mismo clic: si dibujar los documentos ha tardado, ya no
-    // deja y se descargan como en los navegadores que no lo tienen.
-    if (!(error instanceof DOMException && (error.name === 'SecurityError' || error.name === 'NotAllowedError'))) {
+    // El selector solo se abre mientras dura el clic: pasado ese momento lo rechaza con
+    // SecurityError y se descargan, como en los navegadores que no lo tienen. Cualquier otra
+    // negativa, como la de un selector que ya está abierto, no ha guardado nada y se cuenta.
+    if (!(error instanceof DOMException && error.name === 'SecurityError')) {
       throw error;
     }
   }
 
-  for (const file of files) {
-    downloadBlob(file.blob, file.name);
-  }
-
-  return true;
+  return { folder: null, files: files.map(({ name }) => ({ name, write: async (blob) => downloadBlob(blob, name) })) };
 }
 
 async function write(handle: FileHandle, blob: Blob): Promise<void> {

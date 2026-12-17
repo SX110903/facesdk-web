@@ -4,8 +4,14 @@ import type { ExportableDocument } from '../../app/viewModels/exportableDocument
 import { ReportViewModel } from '../../app/viewModels/reportViewModel';
 import type { WarrantRequestViewModel } from '../../app/viewModels/warrantRequestViewModel';
 import { renderSheetToPng } from '../../documents/exportImage';
+import { loadExportLibraries } from '../../documents/exportPdf';
 import { ReportSheet } from '../../documents/ReportSheet';
 import { WarrantSheet } from '../../documents/WarrantSheet';
+
+// Con qué se dibujan los documentos se pide en cuanto la página ha abierto, y no al copiar o
+// guardar: cada versión publicada cambia el nombre de esos archivos, y una pestaña abierta desde
+// antes ya no encontraría los suyos. Si no llegan, se cuenta al copiar o guardar.
+window.addEventListener('load', () => loadExportLibraries().catch(() => undefined), { once: true });
 
 /**
  * Dibuja en PNG la hoja de un documento. Se dibuja una hoja aparte, la de la imagen y no la que

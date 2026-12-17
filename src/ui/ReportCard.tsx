@@ -65,6 +65,7 @@ export function ReportCard({ main, onView }: { main: MainViewModel; onView: () =
           <button
             type="button"
             className={classes('button', main.reportIsPrimary && 'primary')}
+            aria-disabled={report.isBusy}
             onClick={() => perform(main, report.copyCommand.execute())}
             title="Ctrl+5"
             aria-keyshortcuts="Control+5"
@@ -75,6 +76,7 @@ export function ReportCard({ main, onView }: { main: MainViewModel; onView: () =
           <button
             type="button"
             className="button"
+            aria-disabled={report.isBusy}
             onClick={() => perform(main, report.savePdfAsync())}
             title="Guarda el informe como PDF de una página"
           >

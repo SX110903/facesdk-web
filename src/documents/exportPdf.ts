@@ -1,8 +1,15 @@
-import { jsPDF } from 'jspdf';
 import { scale } from './exportImage';
 
 // La hoja se diseñó a 96 píxeles por pulgada; el PDF se mide en puntos, 72 por pulgada.
 const pointsPerPixel = 72 / 96;
+
+/**
+ * Carga con qué se dibujan los documentos y se hacen sus PDF, que va en archivos aparte para que
+ * la página abra antes. Falla si no se ha podido cargar.
+ */
+export async function loadExportLibraries(): Promise<void> {
+  await Promise.all([import('html2canvas-pro'), import('jspdf')]);
+}
 
 /**
  * Un documento como PDF de una sola página, con la misma imagen que se copia o se guarda como
@@ -17,6 +24,8 @@ export async function pngToPdf(png: Blob, title?: string): Promise<Blob> {
   const width = (header.getUint32(16) / scale) * pointsPerPixel;
   const height = (header.getUint32(20) / scale) * pointsPerPixel;
 
+  // Va en un archivo aparte, como cuenta loadExportLibraries.
+  const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({
     orientation: width > height ? 'landscape' : 'portrait',
     unit: 'pt',

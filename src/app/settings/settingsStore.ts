@@ -31,16 +31,17 @@ export class SettingsStore {
     readonly key: string = 'tai.ajustes',
   ) {}
 
-  load(): UserSettings {
+  /** Lo guardado, o fallback si no hay nada guardado o no se puede leer. */
+  load(fallback: UserSettings = UserSettings.default): UserSettings {
     try {
       const text = this.storage?.getItem(this.key) ?? null;
       if (text === null || text.length > maxStoredLength) {
-        return UserSettings.default;
+        return fallback;
       }
 
       const stored = JSON.parse(text) as unknown;
       if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
-        return UserSettings.default;
+        return fallback;
       }
 
       const s = stored as StoredSettings;
@@ -55,7 +56,7 @@ export class SettingsStore {
       );
     } catch {
       // JSON roto o un navegador que no deja leer el almacenamiento.
-      return UserSettings.default;
+      return fallback;
     }
   }
 

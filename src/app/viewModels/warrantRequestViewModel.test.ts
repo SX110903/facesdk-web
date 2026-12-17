@@ -58,6 +58,16 @@ describe('WarrantRequestViewModel', () => {
     expect(bench.warrant.suggestedFileName('pdf')).toBe('Solicitud de Busca y Captura Marta Ibáñez #ZT4X.pdf');
   });
 
+  // Lo pegado puede traer caracteres invisibles, y Chrome no deja crear en una carpeta un archivo que los lleve.
+  it('the file name leaves out invisible characters pasted with the name or the code', () => {
+    const bench = withMarta();
+
+    bench.report.id.value = '#ZT\u200B4\uFFFER';
+    bench.warrant.fullName.value = '\uFEFFMarta\u00AD Ibáñez\u200E Cano\u0085\uFDD0';
+
+    expect(bench.warrant.suggestedFileName('pdf')).toBe('Solicitud de Busca y Captura Marta Ibáñez Cano #ZT4R.pdf');
+  });
+
   it('what is typed in the request stays until another capture', () => {
     const bench = withMarta();
 

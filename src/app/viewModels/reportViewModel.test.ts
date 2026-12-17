@@ -200,6 +200,82 @@ describe('ReportViewModel', () => {
     expect(bench.report.hasPendingEdits).toBe(true);
   });
 
+  // El navegador solo abre el selector nada más hacer clic: dibujar la hoja antes puede agotar ese plazo.
+  it('asks where to save before drawing the report, and draws nothing if the picker is closed', async () => {
+    const bench = Workbench.withCapture();
+    complete(bench);
+    const render = bench.render;
+    let drawn = 0;
+    bench.render = (document) => {
+      drawn++;
+      return render(document);
+    };
+    let drawnWhenAsked = -1;
+    bench.dialogs.save = () => {
+      drawnWhenAsked = drawn;
+      return true;
+    };
+
+    await bench.report.savePdfAsync();
+    expect([drawnWhenAsked, drawn]).toEqual([0, 1]);
+
+    bench.dialogs.save = () => false;
+    await bench.report.savePngAsync();
+    expect(drawn).toBe(1);
+  });
+
+  it('says the name the file got in the save picker', async () => {
+    const bench = Workbench.withCapture();
+    complete(bench);
+    bench.dialogs.rename = 'caso-4821.pdf';
+
+    await bench.report.savePdfAsync();
+
+    expect(bench.dialogs.saved[0].map((file) => file.name)).toEqual(['caso-4821.pdf']);
+    expect(bench.report.feedback).toBe('PDF guardado: caso-4821.pdf');
+    expect(bench.main.status).toBe('PDF guardado: caso-4821.pdf');
+  });
+
+  it('if drawing fails once the file is picked, it says the file was left empty', async () => {
+    const bench = Workbench.withCapture();
+    complete(bench);
+    bench.dialogs.rename = 'caso-4821.pdf';
+    bench.render = () => Promise.reject(new Error('sin memoria'));
+
+    expect(await bench.report.savePdfAsync()).toBe(false);
+
+    expect(bench.main.status).toBe('No he podido guardar el PDF en «caso-4821.pdf», que se ha quedado vacío: sin memoria');
+    expect(bench.main.statusKind).toBe(StatusKind.Error);
+  });
+
+  it('while it is being saved, a second click or a copy starts nothing', async () => {
+    const bench = Workbench.withCapture();
+    complete(bench);
+
+    const saving = bench.report.savePdfAsync();
+    expect(bench.report.isBusy).toBe(true);
+    expect(await bench.report.savePngAsync()).toBe(false);
+    await bench.report.copyAsync();
+
+    expect(await saving).toBe(true);
+    expect(bench.report.isBusy).toBe(false);
+    expect(bench.dialogs.saved).toHaveLength(1);
+    expect(bench.clipboard.image).toBeNull();
+  });
+
+  it('while it is being copied, saving it starts nothing', async () => {
+    const bench = Workbench.withCapture();
+    complete(bench);
+
+    const copying = bench.report.copyAsync();
+    expect(await bench.report.savePdfAsync()).toBe(false);
+    await copying;
+
+    expect(bench.clipboard.image).not.toBeNull();
+    expect(bench.dialogs.saved).toEqual([]);
+    expect(bench.report.isBusy).toBe(false);
+  });
+
   it('takes the photo of the ficha from the capture', async () => {
     const bench = Workbench.withCapture();
 

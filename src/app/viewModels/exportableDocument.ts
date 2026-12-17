@@ -1,5 +1,5 @@
-import { pngToPdf } from '../../documents/exportPdf';
-import type { SavedFile } from '../dialogs/dialogs';
+import { loadExportLibraries, pngToPdf } from '../../documents/exportPdf';
+import type { FileTarget, SavedFile, SaveTarget } from '../dialogs/dialogs';
 import type { ClipboardAccess } from '../platform/clipboard';
 import type { SettingsSession } from '../settings/settingsSession';
 import type { UserSettings } from '../settings/userSettings';
@@ -24,16 +24,18 @@ export interface DocumentServices {
   readonly clipboard: ClipboardAccess;
   /** Dibuja la hoja del documento en PNG, con los datos de su toSheetData. */
   readonly render: (document: ExportableDocument) => Promise<Blob>;
-  /** El saveFiles de Dialogs: false si el usuario cierra el selector. */
-  readonly saveFiles: (files: readonly SavedFile[]) => Promise<boolean>;
+  /** El saveFiles de Dialogs: dónde guardar, o null si el usuario cierra el selector. */
+  readonly saveFiles: (files: readonly SavedFile[]) => Promise<SaveTarget | null>;
   readonly showStatus: ShowStatus;
   /** Pide lo que le falte al documento. False si el usuario lo deja para luego. */
   readonly complete: () => Promise<boolean>;
   readonly now: () => Date;
 }
 
-// Los caracteres que Windows no admite en un nombre de archivo, el sistema más estricto de los que descargan.
-const invalidFileNameChars = /[<>:"/\\|?*\u0000-\u001f]/g;
+// Los caracteres que Windows no admite en un nombre de archivo, el sistema más estricto de los que
+// descargan, y los de control o formato invisibles, o los que no son caracteres, que puede traer un
+// texto pegado: Chrome no deja crear en una carpeta un archivo que los lleve.
+const invalidFileNameChars = /[<>:"/\\|?*\p{Cc}\p{Cf}\p{Noncharacter_Code_Point}]/gu;
 
 /**
  * Un documento que sale de Tai como imagen: se copia al portapapeles o se guarda en PNG o en PDF.
@@ -48,7 +50,7 @@ export abstract class ExportableDocument extends Observable {
   readonly edited = new Signal();
 
   readonly copyCommand: DelegateCommand;
-  private readonly status = { feedback: '' };
+  private readonly status = { feedback: '', busy: false };
   private pendingEdits = false;
 
   protected constructor(
@@ -81,6 +83,11 @@ export abstract class ExportableDocument extends Observable {
     return this.wording.saveTitle;
   }
 
+  /** Se está copiando o guardando: hasta que acabe, sus botones de copiar y guardar se apagan. */
+  get isBusy(): boolean {
+    return this.status.busy;
+  }
+
   /** El nombre que se propone al guardar, con la extensión del formato elegido. */
   abstract suggestedFileName(extension: string): string;
 
@@ -111,7 +118,7 @@ export abstract class ExportableDocument extends Observable {
     return pngToPdf(await this.toPng(), this.title);
   }
 
-  /** Pide lo que falte, dibuja el PNG y lo guarda donde diga el usuario. False si no ha salido. */
+  /** Pide lo que falte, pregunta dónde, dibuja el PNG y lo guarda allí. False si no ha salido. */
   savePngAsync(): Promise<boolean> {
     return this.saveAsync('PNG', 'png', () => this.toPng());
   }
@@ -120,44 +127,34 @@ export abstract class ExportableDocument extends Observable {
     return this.saveAsync('PDF', 'pdf', () => this.toPdf());
   }
 
-  /** Cuenta que el documento ha salido en un archivo, también cuando lo guarda otro junto a más. */
-  saved(format: string, shownName: string): void {
-    const missing = this.missing();
-    this.tell(
-      missing.length > 0 ? `${format} guardado, pero le falta ${missing}.` : `${format} guardado: ` + shownName,
-      missing.length > 0 ? StatusKind.Warning : StatusKind.Success,
-    );
-    this.onExported();
-  }
-
-  saveFailed(format: string, error: unknown): void {
-    this.tell(`No he podido guardar el ${format}: ` + messageOf(error), StatusKind.Error);
+  /**
+   * Dibuja el PDF y lo escribe en el sitio que ya se ha elegido, como hace «Guardar los dos PDF…»
+   * con cada documento. Cuenta cómo ha ido. False si no ha salido.
+   */
+  writePdfAsync(file: FileTarget): Promise<boolean> {
+    return this.writeAsync('PDF', file, () => this.toPdf());
   }
 
   async copyAsync(): Promise<void> {
-    if (!(await this.completeAsync())) {
-      return;
+    await ExportableDocument.whileBusy([this], () => this.copyNowAsync());
+  }
+
+  /**
+   * Deja los documentos ocupados mientras dura lo que se hace con ellos, para que un segundo clic,
+   * o el atajo de copiar, no empiece otra copia u otro archivo de uno de ellos mientras sale el
+   * primero. Si alguno ya está ocupado, no hace nada.
+   */
+  static async whileBusy<T>(documents: readonly ExportableDocument[], work: () => Promise<T>): Promise<T | undefined> {
+    if (documents.some((document) => document.isBusy)) {
+      return undefined;
     }
 
-    let outcome: 'copied' | 'downloaded';
+    documents.forEach((document) => document.change(document.status, 'busy', true, 'isBusy'));
     try {
-      outcome = await this.services.clipboard.writeImage(this.toPng(), this.suggestedFileName('png'));
-    } catch (error) {
-      this.tell('No he podido copiar la imagen: ' + messageOf(error), StatusKind.Error);
-      return;
+      return await work();
+    } finally {
+      documents.forEach((document) => document.change(document.status, 'busy', false, 'isBusy'));
     }
-
-    const missing = this.missing();
-    if (outcome === 'downloaded') {
-      this.tell(this.wording.downloaded + (missing.length > 0 ? ` Le falta ${missing}.` : ''), StatusKind.Warning);
-    } else {
-      this.tell(
-        missing.length > 0 ? this.wording.copiedIncomplete.replace('{0}', missing) : this.wording.copied,
-        missing.length > 0 ? StatusKind.Warning : StatusKind.Success,
-      );
-    }
-
-    this.onExported();
   }
 
   /** Lo que cambia justo antes de dibujar, como la hora del documento. */
@@ -219,22 +216,86 @@ export abstract class ExportableDocument extends Observable {
   }
 
   private async saveAsync(format: string, extension: string, make: () => Promise<Blob>): Promise<boolean> {
+    return (await ExportableDocument.whileBusy([this], () => this.saveNowAsync(format, extension, make))) ?? false;
+  }
+
+  // Primero dónde y luego el dibujo, como en escritorio: el selector solo se abre nada más hacer
+  // clic, y dibujar la hoja puede tardar más de lo que el navegador espera. Pero con qué dibujar
+  // tiene que estar ya cargado: Chrome deja vacío el archivo elegido en cuanto se elige, y si
+  // luego no llegara, se quedaría así.
+  private async saveNowAsync(format: string, extension: string, make: () => Promise<Blob>): Promise<boolean> {
     if (!(await this.completeAsync())) {
       return false;
     }
 
-    const name = this.suggestedFileName(extension);
+    let target: SaveTarget | null;
     try {
-      if (!(await this.services.saveFiles([{ name, blob: await make() }]))) {
-        return false;
-      }
+      await loadExportLibraries();
+      target = await this.services.saveFiles([{ name: this.suggestedFileName(extension) }]);
     } catch (error) {
       this.saveFailed(format, error);
       return false;
     }
 
-    this.saved(format, name);
+    if (target === null) {
+      return false;
+    }
+
+    return this.writeAsync(format, target.files[0], make);
+  }
+
+  private async writeAsync(format: string, file: FileTarget, make: () => Promise<Blob>): Promise<boolean> {
+    try {
+      await file.write(await make());
+    } catch (error) {
+      this.saveFailed(format, error, file.emptied ? file.name : undefined);
+      return false;
+    }
+
+    this.saved(format, file.name);
     return true;
+  }
+
+  private async copyNowAsync(): Promise<void> {
+    if (!(await this.completeAsync())) {
+      return;
+    }
+
+    let outcome: 'copied' | 'downloaded';
+    try {
+      outcome = await this.services.clipboard.writeImage(this.toPng(), this.suggestedFileName('png'));
+    } catch (error) {
+      this.tell('No he podido copiar la imagen: ' + messageOf(error), StatusKind.Error);
+      return;
+    }
+
+    const missing = this.missing();
+    if (outcome === 'downloaded') {
+      this.tell(this.wording.downloaded + (missing.length > 0 ? ` Le falta ${missing}.` : ''), StatusKind.Warning);
+    } else {
+      this.tell(
+        missing.length > 0 ? this.wording.copiedIncomplete.replace('{0}', missing) : this.wording.copied,
+        missing.length > 0 ? StatusKind.Warning : StatusKind.Success,
+      );
+    }
+
+    this.onExported();
+  }
+
+  /** Cuenta que el documento ha salido en un archivo, con el nombre con el que ha quedado. */
+  private saved(format: string, shownName: string): void {
+    const missing = this.missing();
+    this.tell(
+      missing.length > 0 ? `${format} guardado, pero le falta ${missing}.` : `${format} guardado: ` + shownName,
+      missing.length > 0 ? StatusKind.Warning : StatusKind.Success,
+    );
+    this.onExported();
+  }
+
+  // Lo que tenía un archivo vaciado al elegirlo ya no está: quien lo sobrescribía tiene que saberlo.
+  private saveFailed(format: string, error: unknown, emptied?: string): void {
+    const where = emptied === undefined ? '' : ` en «${emptied}», que se ha quedado vacío`;
+    this.tell(`No he podido guardar el ${format}${where}: ` + messageOf(error), StatusKind.Error);
   }
 
   private onExported(): void {

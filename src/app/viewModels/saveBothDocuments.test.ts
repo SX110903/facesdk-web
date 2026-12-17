@@ -185,6 +185,55 @@ describe('Saving both documents', () => {
     expect(bench.main.newDocumentIsPrimary).toBe(true);
   });
 
+  it('names the folder they were saved in, as on desktop', async () => {
+    const bench = await ready();
+    bench.dialogs.folder = 'Casos';
+
+    await bench.main.saveBothAsync();
+    expect(bench.main.status).toMatch(/^Guardados los dos PDF en «Casos»\. La solicitud solo se apoya/);
+
+    bench.warrant.evidenceKinds[1].isChecked = true;
+    bench.warrant.evidence[1].description.value = 'Grabación de la cámara corporal del agente.';
+    await bench.main.saveBothAsync();
+    expect(bench.main.status).toBe(`Guardados en «Casos»: ${reportFile} y ${warrantFile}.`);
+  });
+
+  // El navegador solo abre el selector nada más hacer clic: dibujar las dos hojas antes puede agotar ese plazo.
+  it('chooses the folder before drawing either document', async () => {
+    const bench = await ready();
+    const render = bench.render;
+    const drawn: string[] = [];
+    bench.render = (document) => {
+      drawn.push(document.title);
+      return render(document);
+    };
+    let drawnWhenChosen: string[] = [];
+    bench.dialogs.save = () => {
+      drawnWhenChosen = [...drawn];
+      return true;
+    };
+
+    await bench.main.saveBothAsync();
+
+    expect(drawnWhenChosen).toEqual([]);
+    expect(drawn).toEqual(['Informe Técnico TI', 'Solicitud de Orden de Busca y Captura']);
+  });
+
+  it('while both are being saved, a second click or a copy of either starts nothing', async () => {
+    const bench = await ready();
+
+    const saving = bench.main.saveBothAsync();
+    expect([bench.report.isBusy, bench.warrant.isBusy]).toEqual([true, true]);
+    await bench.main.saveBothAsync();
+    await bench.report.copyAsync();
+    expect(await bench.warrant.savePdfAsync()).toBe(false);
+    await saving;
+
+    expect(bench.dialogs.saved).toHaveLength(1);
+    expect(bench.clipboard.image).toBeNull();
+    expect([bench.report.isBusy, bench.warrant.isBusy]).toEqual([false, false]);
+  });
+
   it('asks before saving two documents that name different people', async () => {
     const bench = await ready();
     bench.warrant.fullName.value = 'Iker Sotelo';
@@ -220,28 +269,48 @@ describe('Saving both documents', () => {
     expect(bench.dialogs.saved).toEqual([]);
   });
 
-  it('closing the save picker saves nothing and says nothing', async () => {
+  it('closing the save picker draws nothing, saves nothing and says nothing', async () => {
     const bench = await ready();
     bench.dialogs.save = () => false;
+    let drawn = 0;
+    bench.render = async () => {
+      drawn++;
+      throw new Error('no se tenía que dibujar');
+    };
     const status = bench.main.status;
 
     await bench.main.saveBothAsync();
 
+    expect(drawn).toBe(0);
     expect(bench.dialogs.saved).toEqual([]);
     expect(bench.main.status).toBe(status);
     expect(bench.main.newDocumentIsPrimary).toBe(false);
   });
 
-  it('if one of the PDF cannot be made, nothing is saved and it says why', async () => {
+  it('if the report cannot be made, nothing is saved and it says why', async () => {
+    const bench = await ready();
+    bench.render = () => Promise.reject(new Error('sin memoria'));
+
+    await bench.main.saveBothAsync();
+
+    expect(bench.dialogs.saved.flat()).toEqual([]);
+    expect(bench.main.statusKind).toBe(StatusKind.Error);
+    expect(bench.main.status).toBe('No he podido guardar el PDF: sin memoria');
+    expect(bench.report.feedback).toBe('No he podido guardar el PDF: sin memoria');
+  });
+
+  it('if the request fails after the report is saved, it says that only the report was saved', async () => {
     const bench = await ready();
     const render = bench.render;
     bench.render = (document) => (document === bench.warrant ? Promise.reject(new Error('sin memoria')) : render(document));
 
     await bench.main.saveBothAsync();
 
-    expect(bench.dialogs.saved).toEqual([]);
+    expect(bench.dialogs.saved[0].map((file) => file.name)).toEqual([reportFile]);
     expect(bench.main.statusKind).toBe(StatusKind.Error);
-    expect(bench.main.status).toBe('No he podido guardar el PDF: sin memoria');
+    expect(bench.main.status).toBe('Solo se ha guardado el informe. No he podido guardar el PDF: sin memoria');
+    expect(bench.report.feedback).toBe(`PDF guardado: ${reportFile}`);
+    expect(bench.report.hasPendingEdits).toBe(false);
     expect(bench.warrant.feedback).toBe('No he podido guardar el PDF: sin memoria');
   });
 
