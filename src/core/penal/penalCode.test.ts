@@ -111,4 +111,24 @@ describe('PenalCode', () => {
     expect(PenalCode.search('de', 3)).toHaveLength(3);
     expect(PenalCode.search('robo', 0)).toEqual([]);
   });
+
+  it.each([
+    ['8.7, 8.21', ['8.7', '8.21']],
+    ['8.7 8.21 8.14', ['8.7', '8.21', '8.14']],
+    ['art. 8,7 y 8,14', ['8.7', '8.14']],
+    ['Art 8.6; Artículo 8.21', ['8.6', '8.21']],
+    ['8.7, 8.7, 99.1', ['8.7', '99.1']],
+  ])('reads several article numbers written at once (%j)', (text, expected) => {
+    expect(PenalCode.listIn(text)).toEqual(expected);
+  });
+
+  it.each(['8.7', 'art. 8,7', '8', '8, 7', 'robo, 8.7', 'tentativa de asesinato', ''])('one article or a name is not a list (%j)', (text) => {
+    expect(PenalCode.listIn(text)).toBeNull();
+  });
+
+  it('carries when to use the articles that are easy to mix up', () => {
+    expect(PenalCode.find('8.21')?.note).toBe('El funcionario está en el suelo y lo rematan.');
+    expect(PenalCode.find('8.24')?.note).toContain('TEC-9');
+    expect(PenalCode.find('1.1')?.note).toBe('');
+  });
 });

@@ -78,7 +78,7 @@ export function ReportCard({ main, onView }: { main: MainViewModel; onView: () =
             className="button"
             aria-disabled={report.isBusy}
             onClick={() => perform(main, report.savePdfAsync())}
-            title="Guarda el informe como PDF de una página"
+            title={'Guarda el informe como PDF de una página' + (main.isWarrantNeeded ? '' : ' (Ctrl+S)')}
           >
             <Icon name="document" />
             Guardar PDF…

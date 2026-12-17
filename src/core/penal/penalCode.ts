@@ -1,6 +1,7 @@
 import { TextKey } from '../ocr/textKey';
 import table from './codigo-penal.tsv?raw';
 import { PenalArticle, Severity } from './penalArticle';
+import { usageNotes } from './penalNotes';
 
 const articleWords = ['artículo', 'articulo', 'art.', 'art'];
 
@@ -44,6 +45,21 @@ export class PenalCode {
     const number = numberIn(text);
     const found = number !== null ? byNumber(number) : byName(TextKey.from(text));
     return found.slice(0, limit).map((entry) => entry.article);
+  }
+
+  /**
+   * Varios números de artículo escritos de una vez, como «8.7, 8.21» o «art. 8,7 y 8,14», en
+   * orden y sin repetir. Null si lo escrito no son dos o más números de artículo.
+   */
+  static listIn(text: string): readonly string[] | null {
+    const words = text
+      .toLowerCase()
+      // «8,7» es el 8.7: la coma que separa dos artículos va seguida de un espacio.
+      .replace(/(\p{Nd}),(?=\p{Nd})/gu, '$1.')
+      .split(/[\s,;]+/u)
+      .filter((word) => word.length > 0 && word !== 'y' && !articleWords.includes(word));
+    const numbers = [...new Set(words)];
+    return numbers.length > 1 && numbers.every((word) => /^\p{Nd}+(?:\.\p{Nd}+)+$/u.test(word)) ? numbers : null;
   }
 }
 
@@ -119,15 +135,20 @@ function load(): Entry[] {
 
 function parse(line: string): PenalArticle {
   const columns = line.split('\t');
-  if (columns.length !== 5) {
+  if (columns.length !== 5 && columns.length !== 6) {
     throw new Error('Línea del Código Penal mal formada: ' + line);
   }
 
-  const [number, name, fine, jail, gravity] = columns;
+  const [number, name, fine, jail, gravity, description = ''] = columns;
   const severity = severities.get(gravity);
   if (severity === undefined) {
     throw new Error('Gravedad desconocida en el Código Penal: ' + line);
   }
 
-  return new PenalArticle(number, name, fine, jail, severity);
+  return new PenalArticle(number, name, fine, jail, severity, unescape(description), usageNotes.get(number));
+}
+
+// En la tabla, cada artículo ocupa una línea: los saltos de la descripción van como «\n».
+function unescape(text: string): string {
+  return text.replace(/\\(n|\\)/g, (_, code: string) => (code === 'n' ? '\n' : '\\'));
 }

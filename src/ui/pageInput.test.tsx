@@ -120,6 +120,43 @@ describe('los atajos de la página', () => {
     }
   });
 
+  it('Ctrl+6 copia la solicitud de Búsqueda y Captura; sin ella, dice cómo prepararla', async () => {
+    const bench = page();
+    const copy = vi.spyOn(bench.main.warrant.copyCommand, 'execute').mockResolvedValue(undefined);
+
+    expect(fireEvent.keyDown(document.body, { key: '6', code: 'Digit6', ctrlKey: true })).toBe(false);
+    await settle();
+    expect(copy).not.toHaveBeenCalled();
+    expect(status().textContent).toBe('Para copiar la solicitud, marca antes «Es para una Búsqueda y Captura».');
+
+    act(() => {
+      bench.main.isWarrantNeeded = true;
+    });
+    fireEvent.keyDown(document.body, { key: '6', code: 'Numpad6', ctrlKey: true });
+    await settle();
+    expect(copy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Ctrl+S guarda el PDF del informe o, con Búsqueda y Captura, los dos, y no la página', async () => {
+    const bench = page();
+    const report = vi.spyOn(bench.main.report, 'savePdfAsync').mockResolvedValue(true);
+    const both = vi.spyOn(bench.main.saveBothCommand, 'execute').mockResolvedValue(undefined);
+
+    expect(fireEvent.keyDown(document.body, { key: 's', code: 'KeyS', ctrlKey: true })).toBe(false);
+    await settle();
+    expect(report).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      bench.main.isWarrantNeeded = true;
+    });
+    // Mantenida se repite: guarda una sola vez.
+    fireEvent.keyDown(document.body, { key: 'S', code: 'KeyS', ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: 'S', code: 'KeyS', ctrlKey: true, repeat: true });
+    await settle();
+    expect(both).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledTimes(1);
+  });
+
   it('Espacio copia el siguiente mensaje y los puntos enseñan por cuál se va', async () => {
     const bench = page();
     const { lines } = bench.main;

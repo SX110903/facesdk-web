@@ -83,7 +83,7 @@ export function WarrantCard({ main, onView }: { main: MainViewModel; onView: () 
             className={classes('button', main.saveBothIsPrimary && 'primary')}
             aria-disabled={main.report.isBusy || warrant.isBusy}
             onClick={() => perform(main, main.saveBothCommand.execute())}
-            title="Guarda el Informe TI y la solicitud en la carpeta que elijas"
+            title="Guarda el Informe TI y la solicitud en la carpeta que elijas (Ctrl+S)"
           >
             <Icon name="documents" />
             Guardar los dos PDF…
@@ -97,7 +97,7 @@ export function WarrantCard({ main, onView }: { main: MainViewModel; onView: () 
             className="button"
             aria-disabled={warrant.isBusy}
             onClick={() => perform(main, warrant.copyCommand.execute())}
-            title="Copia la solicitud como imagen para pegarla con Ctrl+V"
+            title="Copia la solicitud como imagen para pegarla con Ctrl+V (Ctrl+6)"
           >
             <Icon name="copy" />
             Copiar solicitud

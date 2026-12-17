@@ -351,6 +351,25 @@ export class MainViewModel extends Observable {
     await this.roles.copyNext();
   }
 
+  /** Ctrl+6: la solicitud como imagen, si el caso la lleva; si no, cómo prepararla. */
+  async copyWarrantAsync(): Promise<void> {
+    if (!this.isWarrantNeeded) {
+      this.showStatus('Para copiar la solicitud, marca antes «Es para una Búsqueda y Captura».', StatusKind.Warning);
+      return;
+    }
+
+    await this.warrant.copyCommand.execute();
+  }
+
+  /** Ctrl+S: el PDF que toca. Con Búsqueda y Captura, los dos; si no, el del informe. */
+  async saveAsync(): Promise<void> {
+    if (this.isWarrantNeeded) {
+      await this.saveBothCommand.execute();
+    } else {
+      await this.report.savePdfAsync();
+    }
+  }
+
   /** «Guardar los dos PDF…»: el informe y la solicitud juntos, cada uno con su nombre. */
   async saveBothAsync(): Promise<void> {
     await saveBothDocuments({

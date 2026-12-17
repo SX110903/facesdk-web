@@ -1,4 +1,5 @@
 import { PenalArticle, Severity } from '../../core/penal/penalArticle';
+import { PenalCode } from '../../core/penal/penalCode';
 import { Observable } from './observable';
 
 /**
@@ -52,6 +53,12 @@ export class ChargeViewModel extends Observable {
 
   set severity(value: string) {
     this.change(this.state, 'severity', value ?? '');
+  }
+
+  /** El artículo del código al que remite la tipificación, aunque se haya retocado a mano. */
+  get reference(): PenalArticle | null {
+    const number = /art(?:ículo|iculo)?\.?\s*(\p{Nd}+(?:\.\p{Nd}+)+)/iu.exec(this.state.article)?.[1];
+    return number === undefined ? null : PenalCode.find(number);
   }
 
   /** Una fila sin artículo ni nombre todavía no es un delito. */

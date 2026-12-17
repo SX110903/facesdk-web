@@ -73,7 +73,7 @@ Un solo botón destaca en cada paso: capturar hasta que hay ficha, luego copiar 
 
 «Capturar el juego» usa `getDisplayMedia` y pide una ventana: deja fuera la propia pestaña y las pantallas enteras. Se toma un fotograma y se corta la emisión enseguida. Si aun así se elige la pantalla entera y solo hay un monitor, no se lee, porque en ella sale Tai y no el juego. Si en cinco segundos no llega ningún fotograma (una ventana minimizada no los manda, ni el juego a pantalla completa mientras se está en el navegador), también se corta y se avisa.
 
-Atajos: Ctrl+V pegar, Ctrl+1 a Ctrl+4 copiar cada mensaje, Ctrl+5 copiar el informe, Espacio copiar el siguiente (fuera de los campos de texto). Ctrl+N no: el navegador lo guarda para abrir otra ventana y la página no lo recibe, así que Nuevo documento va solo con su botón.
+Atajos: Ctrl+V pegar, Ctrl+1 a Ctrl+4 copiar cada mensaje, Ctrl+5 copiar el informe, Ctrl+6 copiar la solicitud, Ctrl+S guardar el PDF que toca (el informe, o los dos documentos si es para una Búsqueda y Captura) en vez de la página, Espacio copiar el siguiente (fuera de los campos de texto). Ctrl+N no: el navegador lo guarda para abrir otra ventana y la página no lo recibe, así que Nuevo documento va solo con su botón.
 
 Los ajustes que en escritorio van en `ajustes.json` (programa, alcance, agente, solicitante, fiscal, tribunal, lugar de firma) se guardan en `localStorage`. Cada pestaña escribe solo lo que ha cambiado ella sobre lo que haya guardado otra, así que con dos pestañas abiertas una no borra lo de la otra.
 

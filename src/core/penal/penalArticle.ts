@@ -10,6 +10,7 @@ export type Severity = (typeof Severity)[keyof typeof Severity];
 /**
  * Un artículo del Código Penal de San Andreas tal como figura en su tabla de sanciones.
  * La multa y la cárcel van como texto porque así vienen: con su símbolo, o «—» si no constan.
+ * La descripción es la del propio código; la nota, cuándo se pone en la práctica, si Tai la tiene.
  */
 export class PenalArticle {
   constructor(
@@ -18,6 +19,8 @@ export class PenalArticle {
     readonly fine: string,
     readonly jail: string,
     readonly severity: Severity,
+    readonly description = '',
+    readonly note = '',
   ) {}
 
   /** Cómo se cita en un escrito: «Código Penal, Art. 8.7». */

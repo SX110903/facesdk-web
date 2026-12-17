@@ -113,4 +113,56 @@ describe('ChargeSelection', () => {
   it('the severities are the ones of the penal code', () => {
     expect(ChargeViewModel.severities).toEqual(['Leve', 'Moderado', 'Grave', 'Federal']);
   });
+
+  it('several numbers at once are offered together and Enter adds them all in order', () => {
+    const charges = searching('8.7, 8.21, 8.14');
+
+    expect(charges.matches.map((match) => match.number)).toEqual(['8.7', '8.21', '8.14']);
+    charges.addFirstMatch();
+
+    expect(charges.chosen.map((charge) => charge.article)).toEqual([
+      'Código Penal, Art. 8.7',
+      'Código Penal, Art. 8.21',
+      'Código Penal, Art. 8.14',
+    ]);
+    expect(charges.chosen.map((charge) => charge.number)).toEqual([1, 2, 3]);
+    expect(charges.search).toBe('');
+  });
+
+  it('of several numbers, the ones already chosen are skipped and the unknown ones stay typed', () => {
+    const charges = new ChargeSelection();
+    charges.add(article('8.7'));
+    charges.search = '8.7, 99.1, 8.21';
+
+    charges.addFirstMatch();
+
+    expect(charges.chosen.map((charge) => charge.article)).toEqual(['Código Penal, Art. 8.7', 'Código Penal, Art. 8.21']);
+    expect(charges.search).toBe('99.1');
+    expect(charges.nothingFound).toBe(true);
+  });
+
+  it('shooting at officers shows the cases, and one click adds the articles of a case', () => {
+    const charges = searching('robo');
+    expect(charges.officerCases).toEqual([]);
+
+    charges.search = '8.7';
+    expect(charges.officerCases.length).toBe(4);
+
+    const [, hospital] = charges.officerCases;
+    charges.addCase(hospital!);
+
+    expect(charges.chosen.map((charge) => charge.article)).toEqual(['Código Penal, Art. 8.14', 'Código Penal, Art. 8.6']);
+    expect(charges.search).toBe('');
+    // Ya elegidos, los casos siguen a la vista para comprobarlos.
+    expect(charges.officerCases.length).toBe(4);
+  });
+
+  it('a charge knows its article even when the citation is retouched by hand', () => {
+    const charge = new ChargeViewModel('', '', '');
+    expect(charge.reference).toBeNull();
+
+    charge.article = 'Código Penal, artículo 8.21';
+    expect(charge.reference?.number).toBe('8.21');
+    expect(charge.reference?.note).toBe('El funcionario está en el suelo y lo rematan.');
+  });
 });

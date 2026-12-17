@@ -6,7 +6,7 @@ import { keyOf, useModel } from './binding';
 import { TextArea, TextInput } from './fields';
 import { Icon } from './icons';
 
-/** El buscador del Código Penal: Intro añade el primero de la lista. */
+/** El buscador del Código Penal: Intro añade el primero de la lista, o todos si se escriben varios números. */
 export function ChargeSearch({ charges }: { charges: ChargeSelection }) {
   useModel(charges);
   const search = useRef<HTMLInputElement>(null);
@@ -23,7 +23,7 @@ export function ChargeSearch({ charges }: { charges: ChargeSelection }) {
         ref={search}
         type="search"
         aria-label="Buscar en el Código Penal"
-        placeholder="Busca el delito por nombre o por número: «robo», «8.7»…"
+        placeholder="Busca por nombre o número: «robo», «8.7», o varios a la vez: «8.7, 8.21»"
         value={charges.search}
         onValue={(value) => (charges.search = value)}
         onKeyDown={(event) => {
@@ -38,14 +38,44 @@ export function ChargeSearch({ charges }: { charges: ChargeSelection }) {
         <ul className="matches">
           {charges.matches.map((article) => (
             <li key={article.number}>
-              <button type="button" className="button subtle match" title={article.sanction} onClick={() => add(article)}>
+              <button
+                type="button"
+                className="button subtle match"
+                title={[article.description, article.sanction].filter(Boolean).join('\n\n')}
+                onClick={() => add(article)}
+              >
                 <span className="match-number">Art. {article.number}</span>
                 <span className="match-name">{article.name}</span>
                 <span className="hint">{article.severityName}</span>
+                {(article.note || article.description) && <span className="match-about">{article.note || article.description}</span>}
               </button>
             </li>
           ))}
         </ul>
+      )}
+
+      {charges.officerCases.length > 0 && (
+        <div className="officer-cases" role="group" aria-label="Disparos a funcionarios: qué artículos van">
+          <span className="label">Disparos a funcionarios: qué artículos van</span>
+          <ul>
+            {charges.officerCases.map((entry) => (
+              <li key={entry.when}>
+                <span>{entry.when}</span>
+                <button
+                  type="button"
+                  className="button subtle"
+                  onClick={() => {
+                    void charges.addCaseCommand.execute(entry);
+                    search.current?.focus();
+                  }}
+                >
+                  <Icon name="plus" size={13} />
+                  Poner {entry.articles.join(' y ')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {charges.nothingFound && (
@@ -96,6 +126,7 @@ export function ChargeList({ charges }: { charges: ChargeSelection }) {
 function ChargeRow({ charge, charges }: { charge: ChargeViewModel; charges: ChargeSelection }) {
   useModel(charge);
   const known = ChargeViewModel.severities.includes(charge.severity);
+  const reference = charge.reference;
   return (
     <li className="row charge">
       <span className="position">{charge.number}</span>
@@ -148,6 +179,17 @@ function ChargeRow({ charge, charges }: { charge: ChargeViewModel; charges: Char
           ))}
         </select>
       </div>
+      {reference !== null && (reference.note || reference.description) && (
+        <div className="charge-about">
+          {reference.note && <p className="hint">{reference.note}</p>}
+          {reference.description && (
+            <details>
+              <summary>Qué dice el Código Penal del Art. {reference.number}</summary>
+              <p>{reference.description}</p>
+            </details>
+          )}
+        </div>
+      )}
     </li>
   );
 }

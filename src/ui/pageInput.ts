@@ -34,9 +34,23 @@ export function shortcutFor(event: KeyboardEvent, main: MainViewModel, clicked: 
   const onlyCtrl = event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
   // Las cifras de arriba cuentan por la tecla: en AZERTY, Ctrl+1 escribe «&». Las del teclado
   // numérico, solo con Bloq Num: sin él son flechas, Inicio o Fin, y en un campo mueven el cursor.
-  const [, row, digit] = /^(Digit|Numpad)([1-5])$/.exec(event.code) ?? [];
+  const [, row, digit] = /^(Digit|Numpad)([1-6])$/.exec(event.code) ?? [];
   if (onlyCtrl && digit !== undefined && (row === 'Digit' || event.key === digit)) {
-    return digit === '5' ? () => main.report.copyCommand.execute() : () => main.copyLineCommand.execute(digit);
+    // Mantenida, la tecla se repite: con la primera basta.
+    if (event.repeat) {
+      return async () => {};
+    }
+
+    return digit === '5'
+      ? () => main.report.copyCommand.execute()
+      : digit === '6'
+        ? () => main.copyWarrantAsync()
+        : () => main.copyLineCommand.execute(digit);
+  }
+
+  // Ctrl+S guarda el PDF que toca en vez de la página entera, que es lo que haría el navegador.
+  if (onlyCtrl && event.key.toLowerCase() === 's') {
+    return event.repeat ? async () => {} : () => main.saveAsync();
   }
 
   const plain = !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
