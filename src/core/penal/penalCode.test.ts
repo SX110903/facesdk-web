@@ -16,7 +16,17 @@ describe('PenalCode', () => {
       expect(article.name.trim()).toBe(article.name);
       expect(article.fine).toMatch(/^(\$\d{1,3}(,\d{3})*|—)$/);
       expect(article.jail).toMatch(/^(\d+|—)$/);
+      expect(article.description).not.toBe('');
+      expect(article.description.trim()).toBe(article.description);
     }
+  });
+
+  it('keeps what each article says, line by line as in the sheet', () => {
+    const description = PenalCode.find('1.2')?.description ?? '';
+
+    expect(description).toMatch(/^Será sancionado todo aquel que estacione un vehículo/);
+    expect(description).toContain('incluyendo:\n• Cualquier lugar no designado para estacionar');
+    expect(description).not.toContain('\\n');
   });
 
   it.each([

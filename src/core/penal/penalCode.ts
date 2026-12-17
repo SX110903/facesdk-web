@@ -22,7 +22,7 @@ interface Entry {
 /** El Código Penal de San Andreas que va dentro de Tai, para elegir los delitos de una solicitud. */
 export class PenalCode {
   /** El día en que se copió de la hoja pública del servidor. El código cambia sin aviso. */
-  static readonly consultedOn = '16/11/2026';
+  static readonly consultedOn = '17/12/2026';
 
   static get articles(): readonly PenalArticle[] {
     return entries().map((entry) => entry.article);
