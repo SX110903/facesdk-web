@@ -18,6 +18,8 @@ export const codeHasDigits = 'El código tiene números: comprueba que no sea un
 
 export const unsureReading = 'Leído con poca seguridad; compruébalo.';
 
+export const cutValue = 'Acaba antes que los demás valores: algo puede tapar el final; compruébalo.';
+
 // Confianza (de 0 a 100) que ha de tener la relectura de un número para quitarle el aviso, y
 // los avisos que quita. En el corpus no dejó pasar ningún número mal.
 const trustedReread = 85;

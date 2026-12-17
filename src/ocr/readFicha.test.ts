@@ -86,17 +86,19 @@ describe('readFicha', () => {
     expect(reading.notes).toEqual([]);
   });
 
-  it('marks every field when it cannot tell which end of the bar is covered', async () => {
+  it('marks every field when boxes cover both ends of the bar', async () => {
     const frame = createCanvas(1920, 1080);
     const context = frame.getContext('2d');
-    // Un juego gris tan oscuro como la ventana y un recuadro de su mismo color sobre los primeros
-    // 280 px de la barra, que baja también por debajo: junto a la barra ningún lado parece tapado y
-    // bajo ella la ventana parece seguir por los dos.
+    // Un recuadro del color de la ventana sobre los primeros 280 px de la barra, que esconde el logo,
+    // y otro negro al 90 % sobre los últimos 150, que la deja tan apagada como el fondo: no se sabe
+    // cuánto falta por cada lado.
     context.fillStyle = 'rgb(20, 20, 22)';
     context.fillRect(0, 0, 1920, 1080);
     context.drawImage(new FichaImage().toCanvas(), 500, 300);
     context.fillStyle = 'rgb(18, 18, 18)';
     context.fillRect(300, 200, 486, 100 + BarTop + BarHeight + 60);
+    context.fillStyle = 'rgba(0, 0, 0, 0.9)';
+    context.fillRect(500 + BarLeft + BarWidth - 150, 200, 400, 100 + BarTop + BarHeight + 6);
 
     const { reading } = await readFicha(fromCanvas(frame), new CaptureReader(new StubRecognizer()));
 

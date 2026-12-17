@@ -20,7 +20,7 @@ const MinBarWidth = 0.75 * NativeBarWidth;
 // Sirve para las dos: la vista previa de Discord y una pantalla pequeña, que no tiene arreglo.
 export const smallCapture = 'La ficha sale pequeña: compruébalo o, si es una vista previa, pega la imagen original.';
 
-// Cuando locateFicha no sabe qué extremo de la barra está tapado y alarga el recorte por los dos.
+// Cuando locateFicha no sabe cuánto falta de la barra por cada lado y alarga el recorte por los dos.
 export const coveredEnd = 'Algo tapa un extremo de la ficha: compruébalo o vuelve a capturarla sin nada encima.';
 
 // Si el recorte da menos campos, ha salido mal (un filtro del juego que engañe a locateFicha, por

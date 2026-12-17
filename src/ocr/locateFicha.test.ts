@@ -1,6 +1,6 @@
 import { createCanvas, type Canvas } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
-import { BarHeight, BarLeft, BarTop, BarWidth, FichaImage, LastPanelBottom } from '../../bench/corpus/fichaImage';
+import { BarHeight, BarLeft, BarTop, BarWidth, FichaImage, LastPanelBottom, ValuesRight } from '../../bench/corpus/fichaImage';
 import { fromCanvas, loadRgba } from '../../bench/nodeOcr';
 import type { Box } from '../core/ocr/ocrPage';
 import { RgbaImage } from '../core/ocr/rgbaImage';
@@ -114,19 +114,39 @@ describe('locateFicha', () => {
     context.fillStyle = color;
     context.fillRect(300, 200, 486, 100 + BarTop + BarHeight + 6);
 
-    // Junto a la barra los dos lados parecen el fondo de la ventana, pero bajo ella solo sigue por
-    // la izquierda: por la derecha no se alarga y lo que haya del juego allí no entra.
+    // El logo no se ve, así que lo tapado es el extremo izquierdo; junto al derecho se ve el margen
+    // de la ventana. Por la derecha no se alarga y lo que haya del juego allí no entra.
     const located = locateFicha(fromCanvas(frame));
     expectNear(located?.area, [500 + BarLeft, 300, BarWidth, LastPanelBottom]);
     expect(located?.unknownEnd).toBe(false);
   });
 
   it.each([
-    ['black', 'rgb(0, 0, 0)', BarWidth],
-    ['a notification card', 'rgb(35, 35, 40)', BarWidth],
-    // Casi del color del fondo: no se sabe qué lado tapa y se alarga también hasta el borde derecho.
-    ['a card almost as dark as the window', 'rgb(28, 28, 28)', 1920 - 500 - BarLeft],
-  ])('does not widen the wrong end when the box goes below the bar and the game is as dark as the window (%s)', (_box, color, width) => {
+    ['white', 'rgb(240, 240, 240)'],
+    ['dark gray', 'rgb(40, 40, 40)'],
+    ['red', 'rgb(200, 40, 30)'],
+  ])('does not take a %s icon of the game next to the box for the logo', (_icon, color) => {
+    const frame = noisyFrame(5);
+    const context = frame.getContext('2d');
+    context.drawImage(new FichaImage().toCanvas(), 500, 300);
+    context.fillStyle = 'rgb(0, 0, 0)';
+    context.fillRect(300, 200, 486, 100 + BarTop + BarHeight + 6);
+    // Un icono redondo de 36 px sobre la barra, a 8 px del recuadro: tapa tanto como el logo.
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(786 + 8 + 18, 300 + BarTop + BarHeight / 2, 18, 0, 2 * Math.PI);
+    context.fill();
+
+    const located = locateFicha(fromCanvas(frame));
+    expectNear(located?.area, [500 + BarLeft, 300, BarWidth, LastPanelBottom]);
+    expect(located?.unknownEnd).toBe(false);
+  });
+
+  it.each([
+    ['black', 'rgb(0, 0, 0)'],
+    ['a notification card', 'rgb(35, 35, 40)'],
+    ['a card almost as dark as the window', 'rgb(28, 28, 28)'],
+  ])('does not widen the wrong end when the box goes below the bar and the game is as dark as the window (%s)', (_box, color) => {
     const frame = createCanvas(1920, 1080);
     const context = frame.getContext('2d');
     context.fillStyle = 'rgb(20, 20, 22)';
@@ -136,10 +156,104 @@ describe('locateFicha', () => {
     context.fillRect(300, 200, 486, 100 + BarTop + BarHeight + 60);
 
     // Bajo la barra el fondo de la ventana no sigue por el lado tapado y por el otro lo parece el
-    // juego: lo que decide es el margen de la ventana junto a cada extremo.
+    // juego, y un recuadro casi del color del fondo no se distingue del margen: lo que decide es el logo.
     const located = locateFicha(fromCanvas(frame));
-    expectNear(located?.area, [500 + BarLeft, 300, width, LastPanelBottom]);
-    expect(located?.unknownEnd).toBe(width !== BarWidth);
+    expectNear(located?.area, [500 + BarLeft, 300, BarWidth, LastPanelBottom]);
+    expect(located?.unknownEnd).toBe(false);
+  });
+
+  it.each([
+    ['black at 90 %', 'rgba(0, 0, 0, 0.9)'],
+    ['the color of the window', 'rgb(18, 18, 18)'],
+  ])('keeps the photo column under a card on the bar with a chat box further out (%s)', (_card, color) => {
+    const frame = createCanvas(1920, 1080);
+    const context = frame.getContext('2d');
+    context.fillStyle = 'rgb(20, 20, 22)';
+    context.fillRect(0, 0, 1920, 1080);
+    context.drawImage(new FichaImage().toCanvas(), 500, 300);
+    // El chat baja muy por debajo de la barra y acaba 80 px antes que la tarjeta, que tapa los
+    // primeros 280 px de la barra y apenas baja de ella: debajo, el fondo no sigue por ningún lado.
+    context.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    context.fillRect(0, 200, 500 + BarLeft + 200, 100 + BarTop + BarHeight + 150);
+    context.fillStyle = color;
+    context.fillRect(300, 200, 206 + 280, 100 + BarTop + BarHeight + 6);
+
+    const located = locateFicha(fromCanvas(frame));
+    expectNear(located?.area, [500 + BarLeft, 300, BarWidth, LastPanelBottom]);
+    expect(located?.unknownEnd).toBe(false);
+  });
+
+  it.each([
+    ['black at 90 %', 'rgba(0, 0, 0, 0.9)'],
+    ['dark brown', 'rgb(30, 18, 10)'],
+  ])('keeps the values when the capture starts at the bar and a box covers its right end (%s)', (_box, color) => {
+    const frame = createCanvas(1500, 700);
+    const context = frame.getContext('2d');
+    context.fillStyle = 'rgb(60, 50, 70)';
+    context.fillRect(0, 0, 1500, 700);
+    // A la izquierda de la barra no hay margen que mirar, y el recuadro la deja tan apagada como el
+    // fondo de la ventana: junto a ella parece el margen. Pero el logo se ve.
+    context.drawImage(new FichaImage().toCanvas(), -BarLeft, 100);
+    context.fillStyle = color;
+    context.fillRect(BarWidth - 150, 0, 400, 100 + BarTop + BarHeight + 6);
+
+    const located = locateFicha(fromCanvas(frame));
+    expectNear(located?.area, [0, 100, BarWidth, LastPanelBottom]);
+    expect(located?.unknownEnd).toBe(false);
+  });
+
+  it.each([
+    ['black at 90 %', 'rgba(0, 0, 0, 0.9)'],
+    ['dark brown', 'rgb(30, 18, 10)'],
+  ])('keeps the photo column when the capture ends at the bar and a box covers its left end (%s)', (_box, color) => {
+    const frame = createCanvas(500 + BarLeft + BarWidth + 1, 1080);
+    const context = frame.getContext('2d');
+    context.fillStyle = 'rgb(20, 20, 22)';
+    context.fillRect(0, 0, frame.width, 1080);
+    context.drawImage(new FichaImage().toCanvas(), 500, 300);
+    // Junto al extremo derecho no hay margen que mirar, y junto al izquierdo el recuadro parece el
+    // margen. Lo tapado es el izquierdo, porque el logo no se ve.
+    context.fillStyle = color;
+    context.fillRect(300, 200, 206 + 280, 100 + BarTop + BarHeight + 6);
+
+    const located = locateFicha(fromCanvas(frame));
+    expectNear(located?.area, [500 + BarLeft, 300, BarWidth, LastPanelBottom]);
+    expect(located?.unknownEnd).toBe(false);
+  });
+
+  it('keeps the values when a yellow light of the game touches the window at the height of the bar', () => {
+    const frame = createCanvas(1920, 1080);
+    const context = frame.getContext('2d');
+    context.fillStyle = 'rgb(28, 32, 50)';
+    context.fillRect(0, 0, 1920, 1080);
+    context.drawImage(new FichaImage().toCanvas(), 500, 300);
+    // Un cartel a 4 px de la ventana: la barra se lo come y a su izquierda ya no está el margen, sino
+    // el cielo. Lo tapado es el extremo derecho, con un recuadro del color de la ventana.
+    context.fillStyle = 'rgb(255, 205, 40)';
+    context.fillRect(486, 340, 10, 64);
+    context.fillStyle = 'rgb(18, 18, 18)';
+    context.fillRect(500 + BarLeft + BarWidth - 150, 200, 400, 100 + BarTop + BarHeight + 6);
+
+    const located = locateFicha(fromCanvas(frame));
+    expect(located?.area.x).toBeLessThanOrEqual(500 + BarLeft);
+    expect(located?.area.right).toBeGreaterThan(500 + ValuesRight + 40);
+    expect(located?.unknownEnd).toBe(false);
+  });
+
+  it('says so when the capture cuts the logo and a box the color of the window covers the right end', () => {
+    const frame = createCanvas(1500, 700);
+    const context = frame.getContext('2d');
+    context.fillStyle = 'rgb(60, 50, 70)';
+    context.fillRect(0, 0, 1500, 700);
+    // La captura empieza a mitad del logo. Si aun así falta un trozo de barra, el recuadro de la
+    // derecha puede taparla aunque junto a ella parezca verse el margen.
+    context.drawImage(new FichaImage().toCanvas(), -40, 100);
+    context.fillStyle = 'rgb(18, 18, 18)';
+    context.fillRect(BarLeft + BarWidth - 40 - 150, 0, 400, 100 + BarTop + BarHeight + 6);
+
+    const located = locateFicha(fromCanvas(frame));
+    expect(located?.area.right).toBeGreaterThanOrEqual(BarLeft + BarWidth - 40);
+    expect(located?.unknownEnd).toBe(true);
   });
 
   it.each([

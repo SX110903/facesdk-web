@@ -83,6 +83,7 @@ La primera vez la página descarga el lector de texto, unos 15 MB, y enseña el 
 
 - Haz la captura a tamaño real, con la ficha entera dentro y sin nada encima. Las imágenes que reenvía Discord llegan reducidas: mejor la original.
 - Si la ficha sale pequeña o algo tapa uno de sus extremos, Tai lo dice en la barra de estado y marca todos los campos para revisar.
+- Si un valor acaba antes que los demás, como cuando algo tapa el final de la columna, ese campo sale marcado.
 - Compara los campos marcados con su recorte ampliado y corrige a mano lo que haga falta.
 
 Pulsa «Informar de un problema». Se copia un diagnóstico con la versión, el navegador y el estado del lector de texto, y se abre la página donde puedes pegarlo y explicar qué ha pasado. El diagnóstico no lleva la captura ni los datos de la ficha.

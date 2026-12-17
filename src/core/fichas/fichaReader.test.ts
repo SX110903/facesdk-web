@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Box, OcrPage, OcrWord } from '../ocr/ocrPage';
 import { Ficha, FichaField, FichaFields, Sex } from './ficha';
 import { FichaReader } from './fichaReader';
-import { ReadingNote, unsureReading } from './fichaReading';
+import { cutValue, ReadingNote, unsureReading } from './fichaReading';
 import { MdcCapture, PageBuilder } from './mdcCapture';
 
 function expectInRange(value: number, low: number, high: number): void {
@@ -20,6 +20,19 @@ function withConfidence(page: OcrPage, text: string, confidence: number): OcrPag
 }
 
 describe('FichaReader', () => {
+  it('flags values that end before the others, as when a box covers the end of the column', () => {
+    // Un recuadro tapa el final de las filas de residencia y edad: se lee «Grand Sen» y un 4 por un 40.
+    const page = new MdcCapture({ residence: 'Grand Sen', age: '4' }).toPage();
+    const shifted = page.words.map((w) =>
+      ['Grand', 'Sen', '4'].includes(w.text) ? new OcrWord(w.text, new Box(w.bounds.x - 40, w.bounds.y, w.bounds.width, w.bounds.height)) : w,
+    );
+
+    const reading = FichaReader.read(new OcrPage(shifted, page.width, page.height));
+
+    expect(reading.ficha.residence).toBe('Grand Sen');
+    expect(reading.notes.filter((n) => n.message === cutValue).map((n) => n.field)).toEqual([FichaField.Residence, FichaField.Age]);
+  });
+
   it('flags values read with little confidence', () => {
     let page = withConfidence(new MdcCapture().toPage(), 'Soto', 20);
     page = withConfidence(page, 'Chamber', 49);

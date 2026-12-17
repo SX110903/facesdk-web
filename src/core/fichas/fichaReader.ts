@@ -2,7 +2,7 @@ import { Box, type OcrPage, type OcrWord } from '../ocr/ocrPage';
 import { type Phrase, PhraseGrouper } from '../ocr/phrase';
 import { TextKey } from '../ocr/textKey';
 import { Ficha, FichaField, FichaFields, Sex } from './ficha';
-import { codeHasDigits, codesDiffer, FichaReading, ReadingNote, unsureReading } from './fichaReading';
+import { codeHasDigits, codesDiffer, cutValue, FichaReading, ReadingNote, unsureReading } from './fichaReading';
 import { OcrValues } from './ocrValues';
 import { RetryRow } from './rowStitcher';
 
@@ -99,7 +99,7 @@ export class FichaReader {
       }
     }
 
-    doubts.push(...unsureValues(ficha, page, sources));
+    doubts.push(...unsureValues(ficha, page, sources), ...cutValues(labels, phrases, sources));
     const photo = name !== null && ficha.photoLoaded ? photoAbove(name, caption) : null;
     return new FichaReading(ficha, doubts, rowsToRetry(ficha, labels, phrases), photo, sources, caption?.bounds ?? null);
   }
@@ -157,22 +157,41 @@ function photoAbove(name: Phrase, caption: Phrase | null): Box {
   return new Box(name.bounds.centerX - side / 2, name.bounds.y - gap - side, side, side);
 }
 
-/**
- * Para cada número que falta, el recuadro de su etiqueta y el hueco donde debería estar
- * el valor. Los valores van alineados a la derecha, así que el borde derecho se saca de
- * los que sí se leyeron.
- */
-function rowsToRetry(ficha: Ficha, labels: Labels, phrases: readonly Phrase[]): RetryRow[] {
+/** Dónde acaban los valores, que van alineados a la derecha: lo que da la mayoría. Null sin ninguno. */
+function valuesRightOf(labels: Labels, phrases: readonly Phrase[]): number | null {
   const rights = [...labels.keys()]
     .map((field) => valueOf(field, labels, phrases))
     .filter((value) => value !== null)
     .map((value) => value.bounds.right);
 
-  if (rights.length === 0) {
+  return rights.length === 0 ? null : median(rights);
+}
+
+/**
+ * Los valores que acaban más de media letra antes que los demás. Un recuadro del juego sobre el
+ * final de la columna deja leer solo el principio («Grand Sen», «Afroamer», un 15 por un 152) y el
+ * OCR lo da con buena confianza. El código no se mira: puede venir de debajo de la foto, y uno
+ * cortado ya no tiene forma de código. El género tampoco: «Ma» ya no es ninguno.
+ */
+function cutValues(labels: Labels, phrases: readonly Phrase[], sources: Sources): ReadingNote[] {
+  const valuesRight = valuesRightOf(labels, phrases);
+  return [FichaField.Residence, FichaField.Ethnicity, ...numericFields]
+    .filter((field) => {
+      const box = sources.get(field);
+      return valuesRight !== null && box !== undefined && valuesRight - box.right > box.height / 2;
+    })
+    .map((field) => new ReadingNote(field, cutValue));
+}
+
+/**
+ * Para cada número que falta, el recuadro de su etiqueta y el hueco donde debería estar
+ * el valor. El borde derecho se saca de los que sí se leyeron.
+ */
+function rowsToRetry(ficha: Ficha, labels: Labels, phrases: readonly Phrase[]): RetryRow[] {
+  const valuesRight = valuesRightOf(labels, phrases);
+  if (valuesRight === null) {
     return [];
   }
-
-  const valuesRight = median(rights);
 
   return numericFields
     .filter((field) => !ficha.has(field) && labels.has(field))

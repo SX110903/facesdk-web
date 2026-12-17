@@ -6,10 +6,8 @@ interface Bar {
   readonly y: number;
   readonly right: number;
   readonly bottom: number;
-  /** Brillo del fondo de la ventana en la fila below. */
+  /** Brillo del fondo de la ventana poco por debajo de la barra, donde ya no llega su amarillo. */
   readonly background: number;
-  /** Una fila poco por debajo de la barra, donde ya no llega su amarillo y se ve el fondo de la ventana. */
-  readonly below: number;
 }
 
 /** Dónde está la ficha en la captura y dónde acaba su barra amarilla, en píxeles de la captura. */
@@ -18,7 +16,7 @@ export interface FichaLocation {
   readonly barBottom: number;
   /** Lo que mide la barra entera, aunque algo tape un extremo o el borde de la pantalla la corte. */
   readonly barWidth: number;
-  /** Algo tapa un extremo de la barra y no se sabe cuál: el área se ha alargado por los dos. */
+  /** Falta un trozo de la barra y no se sabe cuánto por cada lado: el área se ha alargado por los dos. */
   readonly unknownEnd: boolean;
 }
 
@@ -41,13 +39,12 @@ const MinVisibleRatio = 20;
 // oscurece y uno gris, como una notificación, lo aclara.
 const MaxMarginShift = 10;
 
-// Debajo de la barra, junto al extremo que no se alarga, el margen de la ventana es el fondo casi
-// exacto. Un recuadro que baje hasta allí lo deja algo más claro, más oscuro o con algo de color.
-const MarginTolerance = 4;
+// Cuánto más rojo que azul queda la barra bajo un recuadro oscuro que la deja tan apagada como el
+// fondo: con uno negro al 90 %, 25 niveles. El fondo y la barra de desplazamiento son grises.
+const MinDimmedYellow = 16;
 
-// Debajo de lo que falta de la barra, la parte que ha de ser fondo de la ventana para alargar por ese
-// lado. Pasado el borde de la ventana empieza el juego, que a veces es igual de oscuro.
-const MinBackgroundShare = 0.9;
+// Cuánto más azul que rojo es el logo. Un icono blanco, gris o negro no llega; el JPEG mueve unos 10.
+const MinLogoBlue = 30;
 
 // Hueco dentro de la barra que no la corta: las letras del título.
 const MaxRunGap = 16;
@@ -194,19 +191,17 @@ function refine(image: RgbaImage, band: { top: number; bottom: number; left: num
     return null;
   }
 
-  return { x, y: top, right: right + 1, bottom, background: lumas.sort((a, b) => a - b)[lumas.length >> 1]!, below };
+  return { x, y: top, right: right + 1, bottom, background: lumas.sort((a, b) => a - b)[lumas.length >> 1]! };
 }
 
 /**
  * Los extremos de la ficha cuando algo tapa un extremo de la barra: el chat del juego, una
  * notificación o el borde de la pantalla. Por el lado tapado se alarga hasta lo que mide la barra
- * entera; por el otro, junto a la barra se ve el margen de la ventana. Un recuadro casi del color
- * del fondo no se distingue de ese margen, y entonces se mira debajo de la barra: por el lado
- * tapado el fondo de la ventana sigue todo lo que falta y por el otro se acaba en el borde de la
- * ventana. Pero el recuadro puede bajar hasta allí y el juego de al lado puede ser igual de oscuro,
- * así que solo se alarga un lado si junto al otro también se ve el margen debajo de la barra. Si
- * no, se alargan los dos, porque un recorte por la mitad del nombre o de los valores los deja a
- * medias, y se avisa: lo que haya del juego al otro lado se lee como valores.
+ * entera, y el lado lo dice el logo redondo del extremo izquierdo: si se ve, ese extremo es el de
+ * verdad. Si no, el izquierdo está tapado o fuera de la imagen, y el derecho también si junto a él
+ * no se ve el margen de la ventana. Entonces no se sabe cuánto falta por cada lado: se alargan los
+ * dos, porque un recorte por la mitad del nombre o de los valores los deja a medias, y se avisa: lo
+ * que haya del juego a un lado se lee como valores.
  */
 function widened(image: RgbaImage, bar: Bar): { x: number; right: number; unknownEnd: boolean } {
   const missing = fullWidth(bar) - (bar.right - bar.x);
@@ -214,27 +209,67 @@ function widened(image: RgbaImage, bar: Bar): { x: number; right: number; unknow
     return { x: bar.x, right: bar.right, unknownEnd: false };
   }
 
-  // A x1 aún cae dentro de los 6 px de fondo que hay entre la barra y el borde de la ventana.
-  const reach = Math.max(3, Math.round((bar.bottom - bar.y) / 18));
-  const leftMargin = bar.x - reach;
+  if (hasLogo(image, bar)) {
+    return { x: bar.x, right: Math.min(image.width, bar.right + missing), unknownEnd: false };
+  }
+
+  // A x1 aún cae dentro de los 17 px de fondo que hay entre la barra y la de desplazamiento. Medio
+  // alto más allá, si el extremo es el de verdad, sigue la ventana, gris.
+  const height = bar.bottom - bar.y;
+  const reach = Math.max(3, Math.round(height / 18));
   const rightMargin = bar.right - 1 + reach;
-  let left = isCovered(image, bar, leftMargin);
-  let right = isCovered(image, bar, rightMargin);
-  if (left === right) {
-    const continues = (from: number): boolean =>
-      share(image, from, from + missing - 1, bar.below, (pixels, x, y) => isBackground(pixels, x, y, bar.background)) >= MinBackgroundShare;
-    left = continues(bar.x - missing);
-    right = continues(bar.right);
-    if (left !== right && !isBackground(image, left ? rightMargin : leftMargin, bar.below, bar.background, MarginTolerance)) {
-      left = true;
-      right = true;
+  const right = isCovered(image, bar, rightMargin) || isDimmed(image, bar, bar.right + (height >> 1));
+  // Con la barra pegada al borde izquierdo de la imagen, el logo ha quedado fuera y por ahí no hay
+  // nada que añadir. Si aun así falta un trozo, o el borde corta la ficha más allá del logo o algo
+  // tapa también el extremo derecho, como un recuadro del color del fondo, que junto a la barra no
+  // se distingue del margen. Por eso se alarga por la derecha y, si no se ve tapada, se avisa.
+  const atEdge = bar.x < reach;
+  const x = Math.max(0, bar.x - missing);
+  const end = right || atEdge ? Math.min(image.width, bar.right + missing) : bar.right;
+  // Si la barra acaba en el borde derecho de la imagen, por ahí no se añade nada ni hay nada que adivinar.
+  return { x, right: end, unknownEnd: atEdge ? !right : right && rightMargin < image.width };
+}
+
+/**
+ * Si el logo redondo del extremo izquierdo de la barra está a la vista: en la fila del medio, en los
+ * dos primeros altos y tras algo de amarillo, un tramo sin amarillo de al menos medio alto, azul en
+ * su mayor parte. Las letras del título dejan huecos de menos de un cuarto, y un icono del juego
+ * pegado al recuadro que tapa el logo (la voz, el estado) es blanco, gris o rojo. Lo que no es
+ * amarillo desde el mismo comienzo no cuenta: así empieza también la barra junto al borde de un
+ * recuadro translúcido, apagada y manchada por el JPEG, y junto a un logo cortado por el borde de
+ * la imagen.
+ */
+function hasLogo(image: RgbaImage, bar: Bar): boolean {
+  const height = bar.bottom - bar.y;
+  const y = bar.y + (height >> 1);
+  let yellow = false;
+  let run = 0;
+  let blue = 0;
+  for (let x = bar.x; x < Math.min(image.width, bar.x + 2 * height); x++) {
+    if (isBarYellow(image, x, y)) {
+      yellow = true;
+      run = 0;
+      blue = 0;
+    } else if (yellow) {
+      run++;
+      if (isLogoBlue(image, x, y)) {
+        blue++;
+      }
+
+      if (run >= height / 2) {
+        return blue >= run / 2;
+      }
     }
   }
 
-  const x = Math.max(0, bar.x - (left || !right ? missing : 0));
-  const end = Math.min(image.width, bar.right + (right || !left ? missing : 0));
-  // Si un lado ya acaba en el borde de la imagen, no se le añade nada y no hay nada que adivinar.
-  return { x, right: end, unknownEnd: left === right && x < bar.x && end > bar.right };
+  return false;
+}
+
+// El azul del logo: (70, 90, 140) en la captura de ejemplo. Con el filtro frío o desaturado que
+// aún deja ver la barra, sigue unos 50 niveles más azul que rojo.
+function isLogoBlue(image: RgbaImage, x: number, y: number): boolean {
+  const i = (y * image.width + x) * 4;
+  return image.data[i + 2]! - image.data[i]! >= MinLogoBlue;
 }
 
 /** La barra como se ve o, si se ve bastante más corta de lo que da su alto, lo que mediría entera. */
@@ -245,9 +280,10 @@ function fullWidth(bar: Bar): number {
 
 /**
  * Si la columna x, a la altura de la barra, cae fuera de la imagen o no tiene el brillo del margen
- * de la ventana. El amarillo que asome no cuenta: el JPEG también mancha de amarillo el margen del
- * extremo que no está tapado. Un recuadro que deje la barra igual de apagada que el fondo no se ve
- * aquí; lo resuelve lo que hay debajo de la barra.
+ * de la ventana. El amarillo que asome no cuenta: el JPEG y el escalado también manchan de amarillo
+ * el margen junto a un extremo que no está tapado. Un recuadro que deje la barra igual de apagada
+ * que el fondo no se ve aquí: si aún asoma algo de su color, lo ve isDimmed; si no, solo el logo
+ * dice qué extremo está tapado.
  */
 function isCovered(image: RgbaImage, bar: Bar, x: number): boolean {
   if (x < 0 || x >= image.width) {
@@ -264,6 +300,25 @@ function isCovered(image: RgbaImage, bar: Bar, x: number): boolean {
   }
 
   return covered > rows / 2;
+}
+
+/** Si la columna x, a la altura de la barra, es la barra bajo un recuadro oscuro: más roja que azul. */
+function isDimmed(image: RgbaImage, bar: Bar, x: number): boolean {
+  if (x >= image.width) {
+    return false;
+  }
+
+  let dimmed = 0;
+  let rows = 0;
+  for (let y = bar.y; y < bar.bottom; y += StepY) {
+    const i = (y * image.width + x) * 4;
+    rows++;
+    if (image.data[i]! - image.data[i + 2]! >= MinDimmedYellow) {
+      dimmed++;
+    }
+  }
+
+  return dimmed > rows / 2;
 }
 
 /**
@@ -370,21 +425,6 @@ function isGray(image: RgbaImage, x: number, y: number, background: number): boo
   const blue = data[i + 2]!;
   const value = luma(red, green, blue);
   return Math.max(red, green, blue) - Math.min(red, green, blue) <= 12 && value >= background + 6 && value <= background + 27;
-}
-
-// El fondo de la ventana: gris neutro y con el brillo que tiene debajo de la barra, con tolerance
-// niveles de brillo de más o de menos y cuatro más de color, que el JPEG añade.
-function isBackground(image: RgbaImage, x: number, y: number, background: number, tolerance = 8): boolean {
-  if (x < 0 || x >= image.width) {
-    return false;
-  }
-
-  const i = (y * image.width + x) * 4;
-  const { data } = image;
-  const red = data[i]!;
-  const green = data[i + 1]!;
-  const blue = data[i + 2]!;
-  return Math.max(red, green, blue) - Math.min(red, green, blue) <= tolerance + 4 && Math.abs(luma(red, green, blue) - background) <= tolerance;
 }
 
 function brightness(image: RgbaImage, x: number, y: number): number {

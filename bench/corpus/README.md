@@ -118,32 +118,65 @@ leerla: leída tal cual, el detector tardaba el doble o el triple y no acertaba 
 «Edtar ficha» o «Edltar ficna».
 
 Cuando algo tapa un extremo de la barra (el chat, una notificación, el borde de la pantalla),
-`locateFicha` alarga el recorte por ese lado hasta lo que mide la barra entera. Para saber qué lado
-es, mira primero junto a cada extremo: el margen de la ventana tiene el brillo de su fondo, y un
-recuadro negro o gris no. Un recuadro casi del color del fondo no se distingue así, y entonces mira
-debajo de la barra, donde por el lado tapado sigue el fondo de la ventana. Solo alarga ese lado si
-junto al otro también se ve el margen debajo de la barra; si no, alarga los dos y la página marca
-todos los campos con «Algo tapa un extremo de la ficha: compruébalo o vuelve a capturarla sin nada
-encima.».
+`locateFicha` alarga el recorte por ese lado hasta lo que mide la barra entera. El lado lo dice el
+logo redondo y azul del extremo izquierdo: si se ve, lo tapado es el derecho. Si no, el izquierdo está
+tapado o fuera de la imagen, y el derecho también si junto a él no se ve el margen de la ventana:
+un recuadro negro o gris lo oscurece o lo aclara, y uno negro translúcido o marrón, que deja la
+barra tan apagada como el fondo, la deja más roja que azul. Con los dos extremos tapados no se sabe
+cuánto falta por cada lado: alarga los dos y la página marca todos los campos con «Algo tapa un
+extremo de la ficha: compruébalo o vuelve a capturarla sin nada encima.». También avisa si la
+captura empieza en la barra, sin el logo, y aun así falta un trozo: entonces alarga por la derecha,
+pero un recuadro del color del fondo sobre ese extremo no se distingue del margen.
 
-Mirar solo debajo de la barra no basta: si el recuadro baja también hasta allí y al otro lado hay un
-juego oscuro, el fondo no sigue por el lado tapado y el juego lo parece por el otro. Antes de mirar
-el margen se alargaba entonces el lado que no era, sin avisar, y el recorte dejaba fuera la foto o
-los valores. Dónde recorta ahora, medido sin OCR:
+Antes no se miraba el logo, sino el margen junto a cada extremo y, si eso no decidía, el fondo bajo
+la barra. Así se equivocaba de lado sin avisar cuando el borde de la imagen cortaba un extremo y un
+recuadro negro al 90 % o marrón tapaba el otro (el borde contaba como tapado, y la barra bajo el
+recuadro queda tan apagada como el fondo, así que ese extremo parecía libre), con un cartel amarillo
+del juego pegado a la ventana (la barra se lo come y el margen cae en el juego) y con el chat más
+abajo que una tarjeta sobre la barra. Medido sin OCR sobre 22 452 capturas: recuadros de veinte
+colores oscuros, opacos y translúcidos, de tres anchos y tres hondos, sobre uno u otro extremo, con
+siete fondos de juego, en PNG y en JPEG de calidad 70, a x0,8, x1 y x1,25; también con el borde de
+la imagen junto al otro extremo, con un segundo recuadro más hondo, con un cartel amarillo junto a
+la ventana o con el chat translúcido:
 
-- 730 capturas con un recuadro del juego sobre la barra (PNG, JPEG de calidad 60 y 85, y a x0,8 y
-  x1,5): acierta el lado en 717 y avisa en 5; en 6 la barra se ve entera y en 2 no la encuentra.
-- 180 con un recuadro negro o gris que baja por debajo de la barra y un juego oscuro al otro lado,
-  en los mismos formatos: acierta en las 180. Antes alargaba el lado que no era en 178.
-- 1080 con recuadros de seis colores, de tres altos y sobre cinco fondos de juego (PNG y JPEG de
-  calidad 70, a x0,8, x1 y x1,25): acierta en 740 y avisa en 340, todas con un recuadro a 8 niveles
-  o menos del brillo del fondo y casi todas con un juego oscuro al otro lado, que deja los dos
-  extremos iguales. Antes se equivocaba de lado sin avisar en 154. Leídas con el OCR, lo que sale
-  mal sin aviso es casi todo lo que el recuadro tapa: valores cortados o a medio ver (62 campos,
-  como «Sa» por «Sandy Shores») y la foto (40); fuera del recuadro, 2 (una ñ y un 0 leído como 8).
-- 3000 al azar más difíciles (recuadros grises o teñidos, en PNG y en JPEG de calidad 50 a 90, de
-  x0,75 a x1,5): 3 se recortan por el lado que no es sin aviso, las tres con un recuadro teñido con
-  el brillo del fondo, en JPEG. Antes, 515.
+|       | Bien   | Avisa | Corta sin avisar | Más ancho | Sin barra |
+| ----- | ------ | ----- | ---------------- | --------- | --------- |
+| Antes | 10 029 | 8 272 | 3 996            | 141       | 14        |
+| Ahora | 21 327 | 216   | 8                | 887       | 14        |
+
+Las 216 que avisan empiezan a mitad del logo y tienen un recuadro casi del color del fondo sobre el
+otro extremo. Las 8 que se cortan son JPEG a x0,8: en 7 hay un cartel amarillo y el alto de la barra
+sale corto, y en la otra un chat negro al 30 % deja ver casi toda la barra y no se alarga. Más ancho
+es más de 20 px de juego a un lado: el cartel amarillo (459) y el borde de la imagen 40 px dentro de
+la barra con un recuadro en el otro extremo (428), donde lo que corta el borde se añade también por
+el lado tapado. El logo se ve en todas las capturas que lo dejan a la vista y en ninguna de las que
+lo tapan, salvo bajo el chat al 30 %, que lo deja ver.
+
+Al principio el logo era cualquier cosa sin amarillo de medio alto junto al comienzo de la barra, y
+un icono del juego (la voz, el estado) pegado al recuadro que tapa el logo pasaba por él: el recorte
+perdía la foto y el nombre, se alargaba por la derecha hasta el juego y no avisaba. Con iconos
+blancos, grises y rojos de 36 px junto a un recuadro negro, gris o translúcido, 546 campos salían mal
+sin aviso en 108 capturas. Ahora ese tramo ha de ser azul en su mayor parte y salen 0. Las fichas sin
+tapar, de x0,76 a x1,5 y de PNG a JPEG de calidad 50, se reconocen igual que antes, y con filtros de
+color fríos, cálidos o desaturados fallan las mismas que antes.
+
+Leídas con el OCR, en una muestra de 1843 de esas capturas que da más peso a las difíciles, con una
+de cada diez de las de JPEG: campos mal sin aviso, de 314 a 18, y fotos, de 68 a 1; campos marcados,
+de 6127 a 1097. En las 19 capturas que siguen con algo mal sin aviso, la foto y los valores caen
+dentro del recorte, en 14 a 2 px o menos de los extremos de la barra, pero el recuadro tapa parte de
+la ficha y el OCR lee otra cosa: de 17 leídas otra vez sin el recuadro, 12 salen bien, 3 con aviso y
+2 siguen mal sin aviso. En la muestra de JPEG (756) antes no había ninguna, porque casi la mitad
+llevaba el aviso en todos los campos, y ahora hay 7.
+
+Un recuadro que baja sobre la columna de valores deja leer solo el principio de alguno («Grea» por
+«Great Chaparral», «Tat» por «Tataviam Mountains») y el OCR lo da con buena confianza. Los valores
+van alineados a la derecha, así que el lector marca la residencia, la raza o el número que acaba más
+de media letra antes que los demás. En 960 capturas con un recuadro de ocho colores sobre uno u otro
+extremo, a x0,8, x1 y x1,25, en PNG y JPEG de calidad 70, los campos mal sin aviso bajan de 24 a 5,
+con 19 campos marcados más. Con un recuadro en cada extremo bajan de 527 a 437, y con el borde de la
+pantalla cortando la ficha, de 185 a 156. En el banco no marca ningún campo de más. Uno de los 5 que
+quedan es un 1 leído como 5 con el recorte justo: antes salía marcado solo porque la captura llevaba
+el aviso en todos los campos.
 
 Antes este texto decía que dos números salían mal sin aviso porque el OCR confundía cifras (un 7
 leído como 4 y un 9 como 3). No era eso: los dos iconos rojos de alerta salían como un solo
