@@ -3,4 +3,5 @@
 *.ico binary
 *.ttf binary
 *.otf binary
-*.traineddata binary
+*.onnx binary
+*.wasm binary
