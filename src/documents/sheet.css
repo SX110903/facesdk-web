@@ -1,0 +1,306 @@
+/*
+  Las hojas de los documentos, con las medidas de Hoja.axaml, ReportPage.axaml y WarrantPage.axaml.
+  Los colores van escritos aquí y la hoja no hereda nada de la página: con el tema oscuro sale igual.
+*/
+
+@font-face {
+  font-family: Caveat;
+  src: url('/fonts/Caveat.ttf') format('truetype');
+  font-display: block;
+}
+
+.hoja *,
+.hoja *::before,
+.hoja *::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+/* Como el StackPanel de escritorio: un bloque debajo de otro, sin que los márgenes se junten. */
+.hoja {
+  --granate: #8b0000;
+  --granate-texto: #8b0000b3;
+  --granate-suave: #8b000099;
+  --granate-medio: #8b000080;
+  --granate-marco: #8b000066;
+  --granate-pista: #8b00004d;
+  --granate-recuadro: #8b00004d;
+  --granate-fondo-foco: #8b00001a;
+  --granate-fondo-raton: #8b00000f;
+  --dorado: #d4af37;
+  --filete: #d4af3799;
+  --filete-suave: #d4af3766;
+  --filete-tenue: #d4af374d;
+  --crema: #f5f5dc26;
+  --crema-media: #f5f5dc33;
+  --crema-fuerte: #f5f5dc4d;
+  --tinta: #0a0a0a;
+  --gris-tabla: #d1d5db;
+  --gris-casilla: #767676;
+
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 794px;
+  background: #fff;
+  color: #000;
+  color-scheme: light;
+  font-size: 14px;
+  font-weight: normal;
+  font-style: normal;
+  line-height: normal;
+  letter-spacing: normal;
+  text-align: left;
+  outline: none;
+}
+
+.informe {
+  border: 1px solid var(--filete-tenue);
+  padding: 40px;
+  font-family: Inter, 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', 'DejaVu Sans', sans-serif;
+}
+
+/* Los márgenes con los que imprime la web: 15 mm a los lados y 12 mm arriba y abajo. */
+.solicitud {
+  padding: 45.35px 56.69px;
+  font-family: 'Segoe UI', Cantarell, Ubuntu, 'Noto Sans', 'DejaVu Sans', sans-serif;
+}
+
+.membrete { display: flex; align-items: center; border-bottom: 2px solid var(--granate); padding-bottom: 16px; }
+.membrete img { display: block; width: 64px; height: 64px; }
+.membrete > div { margin-left: 16px; color: var(--granate); }
+.organismo { font-size: 18px; font-weight: bold; }
+.condado { font-size: 14px; font-weight: 600; }
+.solicitud .organismo { letter-spacing: 0.45px; line-height: 28px; }
+.solicitud .condado { letter-spacing: 0.35px; line-height: 20px; }
+
+.titulo { color: var(--granate); font-size: 18px; font-weight: bold; text-align: center; }
+.informe .titulo { margin: 40px 0 16px; }
+.solicitud .titulo { margin: 16px 0 40px; letter-spacing: 0.9px; line-height: 28px; }
+
+.barra { background: var(--granate); padding: 8px 16px; color: #fff; font-size: 14px; font-weight: bold; }
+.barra ~ .barra { margin-top: 16px; }
+.informe .barra { text-align: center; }
+.barra small { display: block; color: #ffffffe6; font-size: 10px; font-weight: normal; }
+.solicitud .barra { letter-spacing: 0.35px; line-height: 20px; }
+.etiqueta { color: var(--granate); font-size: 11px; font-weight: bold; }
+.rombo { transform: rotate(45deg); }
+
+/* El texto que se escribe sobre la hoja. El campo va encima del texto, que es el que da el tamaño. */
+.valor {
+  display: grid;
+  min-height: 20px;
+  padding: 0 2px;
+  border-radius: 2px;
+  color: var(--granate);
+  font-size: 14px;
+}
+.valor > * { grid-area: 1 / 1; white-space: pre-wrap; overflow-wrap: anywhere; }
+.valor > .pista { color: var(--granate-pista); font-style: italic; }
+.valor:has(> textarea) > .texto { visibility: hidden; }
+.valor > textarea {
+  width: 0;
+  min-width: 100%;
+  height: 0;
+  min-height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  caret-color: var(--granate);
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+}
+.valor:has(> textarea):hover { background: var(--granate-fondo-raton); }
+.valor:focus-within { background: var(--granate-fondo-foco); }
+.valor ::selection { background: var(--dorado); color: var(--granate); }
+
+.adorno { display: flex; align-items: center; }
+.adorno > span:first-child,
+.adorno > span:last-child { flex: 1; height: 1px; background: var(--filete); }
+.adorno > .rombo { width: 8px; height: 8px; margin: 0 12px; border: 1px solid var(--filete); }
+.adorno.triple > span:first-child,
+.adorno.triple > span:last-child { background: var(--filete-suave); }
+.rombos { display: flex; margin: 0 12px; }
+.rombos > .rombo { width: 6px; height: 6px; background: var(--filete-suave); }
+.rombos > .rombo:nth-child(2) { margin: 0 4px; background: var(--granate-pista); }
+
+.firma { align-self: center; width: 320px; text-align: center; }
+.firma-nombre { position: relative; display: flex; align-items: center; justify-content: center; height: 96px; }
+.rubrica { flex: none; color: var(--granate); font-family: Caveat, cursive; white-space: nowrap; }
+.sin-firma {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--granate-pista);
+  font-size: 10px;
+  font-style: italic;
+}
+.firma-linea { display: grid; grid-template-columns: 12px 1fr 12px; align-items: center; margin: 4px 0 12px; }
+.firma-linea > span { height: 1px; background: var(--dorado); }
+.firma-linea > span:nth-child(2) { height: 2px; background: var(--granate); }
+.pendiente .firma-linea > span:nth-child(2) { background: var(--granate-marco); }
+.firmante { min-height: 1lh; margin-top: 4px; color: var(--granate-suave); font-size: 12px; font-weight: 500; }
+.solicitud .rubrica { letter-spacing: 0.72px; }
+.solicitud .cargo { letter-spacing: 1.1px; line-height: 17px; }
+.solicitud .firmante { line-height: 16px; }
+
+/* Informe TI */
+.rejilla { border-top: 1px solid var(--filete); border-left: 1px solid var(--filete); }
+.dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.campo {
+  display: flex;
+  align-items: flex-start;
+  border-right: 1px solid var(--filete);
+  border-bottom: 1px solid var(--filete);
+  background: var(--crema);
+  padding: 6px 12px;
+}
+.campo.ancho { grid-column: 1 / -1; }
+.campo > .etiqueta { flex: none; margin: 3px 8px 0 0; }
+.campo > .valor { flex: 1; min-width: 0; }
+.codigo { font-family: Consolas, 'Cascadia Mono', 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+.resultado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  border-top: 1px solid var(--filete);
+  border-bottom: 1px solid var(--filete);
+  background: #d4af3740;
+  padding: 6px 16px;
+}
+.resultado > :first-child { margin: 1px 8px 0 0; color: var(--granate); font-size: 12px; font-weight: bold; }
+.enlace { min-width: 40px; max-width: 480px; font-size: 12px; }
+.foto { display: grid; border: 1px solid var(--filete); background: var(--crema); padding: 12px; }
+.marco-foto { display: block; width: fit-content; max-width: 100%; margin: 0 auto; border: 2px solid var(--granate-marco); background: #000; }
+/* Hasta que la foto carga y se ajusta al marco, el alto ya es el bueno salvo en las apaisadas. */
+.marco-foto img { display: block; width: auto; max-width: 100%; height: 288px; object-fit: contain; }
+.pie { margin-top: 8px; color: var(--granate-texto); font-size: 11px; text-align: center; }
+.sin-foto { place-self: center; color: var(--granate-pista); font-size: 12px; text-align: center; }
+.notas {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--filete);
+  border-bottom: 1px solid var(--filete);
+  background: var(--crema);
+  padding: 8px 12px;
+}
+.notas > .etiqueta { margin-bottom: 4px; }
+.observaciones { min-height: 60px; }
+.adicionales { margin-top: 4px; }
+.vacia:not(:focus-within) { display: none; }
+.confidencial { margin-top: 24px; border-top: 2px solid var(--granate); padding-top: 16px; }
+.confidencial p {
+  max-width: 672px;
+  margin: 0 auto;
+  color: var(--granate-texto);
+  font-size: 10px;
+  font-style: italic;
+  line-height: 16px;
+  text-align: center;
+}
+.confidencial div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  color: var(--granate-medio);
+  font-size: 9px;
+  font-weight: bold;
+}
+.confidencial .rombo { width: 4px; height: 4px; margin: 0 8px; background: var(--dorado); }
+
+/* Solicitud de orden de busca y captura */
+.fundamento + .barra { margin-top: 24px; }
+.fundamento { display: flex; flex-direction: column; border: 2px solid var(--granate); border-radius: 4px; background: var(--crema-fuerte); padding: 12px; }
+.fundamento > :first-child { margin: 5px 0 7px; color: var(--granate); font-size: 12px; font-weight: bold; letter-spacing: 0.3px; line-height: 16px; }
+.fundamento > .valor { margin: 0 -2px; }
+.cuerpo { display: flex; flex-direction: column; border: 1px solid var(--filete-tenue); background: var(--crema-media); padding: 16px; }
+.cuerpo.delitos { padding: 0; }
+.pila { display: flex; flex-direction: column; }
+.columnas { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 16px; }
+.rotulo { color: var(--granate); font-size: 12px; font-weight: bold; line-height: 16px; }
+.asterisco { margin-left: 2px; }
+.recuadro { display: flex; flex-direction: column; gap: 4px; }
+.recuadro-valor { min-height: 34px; border: 1px solid var(--granate-recuadro); background: #fff; padding: 6px; }
+.dato { color: var(--tinta); line-height: 20px; }
+.detalle { min-height: 16px; font-size: 12px; line-height: 16px; }
+.hechos { border: 1px solid var(--granate-recuadro); background: #fff; padding: 8px 10px; }
+.hechos > .valor { line-height: 20px; }
+.aviso { color: var(--granate-pista); font-size: 14px; font-style: italic; line-height: 20px; }
+
+/* La tabla de delitos: cada celda pone su raya a la derecha y abajo, y el marco, las otras dos. */
+.tabla { border-top: 1px solid var(--gris-tabla); border-left: 1px solid var(--gris-tabla); }
+.fila { position: relative; display: grid; grid-template-columns: 48px minmax(0, 3fr) minmax(0, 7fr) 128px; }
+.cabecera > span,
+.celda { border-right: 1px solid var(--gris-tabla); border-bottom: 1px solid var(--gris-tabla); }
+.cabecera > span { background: var(--granate); padding: 8px 12px; color: #fff; font-size: 12px; font-weight: bold; line-height: 16px; text-align: center; }
+.celda { display: flex; flex-direction: column; justify-content: center; min-height: 37px; background: #fff; padding: 8px 10px; }
+.celda .valor { line-height: 20px; }
+.celda.numero { align-items: center; background: var(--crema-fuerte); color: var(--granate); font-size: 14px; font-weight: bold; }
+.buscador { margin: 12px 16px 16px; }
+
+.lista { display: flex; }
+.lista > .valor { flex: 1; min-width: 0; min-height: 0; }
+.flecha { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 18px; color: var(--granate); }
+.flecha select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.flecha:has(select:focus-visible) { outline: 1px solid var(--granate); }
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 3px;
+  color: var(--granate);
+  font: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 16px;
+  cursor: pointer;
+}
+.boton:hover { background: var(--granate-fondo-foco); }
+.boton:focus-visible { border-color: var(--granate); outline: none; }
+.quitar { position: absolute; top: 50%; right: -32px; width: 24px; height: 24px; margin-top: -12px; font-size: 16px; }
+.agregar { align-self: flex-start; border-color: var(--granate); padding: 6px 12px; }
+
+.marca { position: relative; display: flex; align-items: center; height: 16px; color: var(--granate); font-size: 12px; cursor: pointer; }
+.caja { position: relative; flex: none; width: 13px; height: 13px; margin-right: 1px; border: 1px solid var(--gris-casilla); border-radius: 2px; background: #fff; }
+.marcada .caja { border-color: var(--granate); background: var(--granate); }
+.caja svg { position: absolute; top: -1px; left: -1px; }
+/* La casilla de verdad no se ve, pero sigue ahí para el teclado y los lectores de pantalla. */
+.marca input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.marca:has(input:focus-visible) .caja { outline: 2px solid var(--granate); outline-offset: 1px; }
+.tipos { display: flex; flex-wrap: wrap; gap: 16px; }
+
+.tarjeta { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--granate-recuadro); background: #fff; padding: 12px; }
+.tarjeta-cabecera { display: flex; align-items: center; gap: 8px; }
+.tarjeta-cabecera svg { flex: none; }
+.tarjeta-cabecera .boton { margin: -4px 0 -4px auto; }
+.renglon { display: flex; flex-direction: column; gap: 4px; color: var(--granate); font-size: 12px; line-height: 16px; }
+.renglon-valor { border-bottom: 1px solid var(--granate); padding: 6px; }
+
+.cierre { display: flex; justify-content: center; margin-top: 24px; }
+.formula { margin: 4px 5px 0 0; color: var(--granate); font-size: 14px; font-style: italic; line-height: 20px; }
+.raya { flex: none; border-bottom: 1px solid var(--granate); padding: 4px 6px 5px; }
+.raya > .valor { font-weight: 600; line-height: 20px; }
+.ciudad { text-align: center; }
+
+.resolucion { display: flex; flex-direction: column; margin-top: 16px; border: 2px solid var(--granate); background: var(--crema-media); padding: 16px; }
+.tribunal { color: var(--granate); font-size: 12px; font-weight: bold; letter-spacing: 0.3px; line-height: 16px; text-align: center; }
+.opciones { display: flex; gap: 24px; margin-top: 16px; }
+.opciones > span { display: flex; align-items: center; gap: 8px; }
+.opcion { width: 13px; height: 13px; margin-right: 1px; border: 1px solid var(--gris-casilla); border-radius: 50%; background: #fff; }
+.firmas-tribunal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; margin-top: 16px; border-top: 1px solid var(--granate-recuadro); padding-top: 128px; }
+.firmas-tribunal > div { border-top: 2px solid var(--granate); }
+.firmas-tribunal .tribunal { margin-top: 8px; }
+.hueco { margin-top: 2px; color: var(--granate-medio); font-size: 12px; line-height: 16px; text-align: center; }
