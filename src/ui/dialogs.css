@@ -1,0 +1,103 @@
+/* Los diálogos: las preguntas (Dialogos/*.axaml) y la ventana de cada documento (DocumentWindow.axaml). */
+
+.modal {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 24px;
+  color: var(--text);
+  box-shadow: 0 4px 28px #00000038;
+}
+
+/* Algunos navegadores todavía no pasan las variables a ::backdrop: para ellos, el color de reserva. */
+.modal::backdrop {
+  background: var(--backdrop, #27241f73);
+}
+
+.modal.confirm {
+  width: 480px;
+}
+
+.modal.missing {
+  width: 560px;
+}
+
+.modal .subtitle {
+  margin-top: 6px;
+}
+
+.modal-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.missing-form .hint {
+  margin-bottom: 4px;
+}
+
+.missing-data {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 500px;
+  margin: 18px -4px 0;
+  overflow-y: auto;
+  padding: 2px 4px;
+}
+
+/* El documento: la barra de botones arriba y la hoja centrada debajo, sobre el fondo de la página. */
+.modal.document {
+  width: 900px;
+  height: calc(100vh - 32px);
+  overflow: hidden;
+  background: var(--background);
+  padding: 0;
+}
+
+.modal.document[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.document-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding: 14px 20px;
+}
+
+.document-bar .actions {
+  grid-column: 1 / -1;
+}
+
+.document-bar .close {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.feedback {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.document-paper {
+  flex: 1;
+  overflow: auto;
+  padding: 24px 40px;
+}
+
+.document-paper > .hoja {
+  margin: 0 auto;
+  box-shadow: 0 4px 28px #00000038;
+}

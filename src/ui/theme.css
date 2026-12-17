@@ -1,0 +1,116 @@
+/*
+  La paleta de escritorio (Temas/Paleta.axaml), clara y oscura según el sistema. Las hojas de los
+  documentos tienen sus propios colores y no heredan nada de aquí.
+*/
+
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/Inter-Regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/Inter-SemiBold.otf') format('opentype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* .light: lo que va dentro de una hoja de documento, que siempre es blanca. */
+:root,
+.light {
+  color-scheme: light;
+  --background: #f4f2ee;
+  --surface: #ffffff;
+  --surface-raised: #f8f6f2;
+  --surface-hover: #ece9e3;
+  --border: #e3dfd7;
+  --border-strong: #cbc5bb;
+  --text: #27241f;
+  --text-soft: #6b655c;
+  --text-faint: #9a938a;
+  --amber: #d99a1e;
+  --amber-dark: #c48912;
+  --amber-text: #8a5f0a;
+  --amber-background: #fbf1d9;
+  --amber-border: #e8c86f;
+  --on-amber: #241a05;
+  --blue: #2d5bb0;
+  --blue-background: #e8effb;
+  --green: #2f8f5b;
+  --green-background: #e6f4eb;
+  --red: #c2443a;
+  --red-background: #fbe9e7;
+  --backdrop: #27241f73;
+  --font: Inter, 'Segoe UI', system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #1b1a17;
+    --surface: #242320;
+    --surface-raised: #2d2b27;
+    --surface-hover: #37342e;
+    --border: #3a3832;
+    --border-strong: #4d4a42;
+    --text: #edeae3;
+    --text-soft: #a8a298;
+    --text-faint: #7e786e;
+    --amber: #f2b632;
+    --amber-dark: #ffc84d;
+    --amber-text: #f2b632;
+    --amber-background: #3a2f12;
+    --amber-border: #6b5520;
+    --on-amber: #1f1600;
+    --blue: #8fb0f2;
+    --blue-background: #1f2a40;
+    --green: #5cc48a;
+    --green-background: #1e3328;
+    --red: #f0665c;
+    --red-background: #3b1f1c;
+    --backdrop: #000000a6;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.43;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Con un diálogo abierto, la página de debajo no se mueve. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.light {
+  color: var(--text);
+  font-family: var(--font);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

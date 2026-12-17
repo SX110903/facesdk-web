@@ -1,0 +1,66 @@
+/* Datos de la ficha: los campos, y junto a los dudosos el trozo de la captura de donde salen. */
+
+.ficha {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ficha-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.ficha-counts {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(78px, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+}
+
+/* A la altura de los campos de al lado: la etiqueta mide 18 y el campo 40. */
+.photo-missing {
+  margin: 34px 0 0 10px;
+}
+
+.ficha-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.note {
+  margin: 0 0 0 2px;
+  color: var(--amber-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* El trozo de la captura, ampliado sin suavizar para ver cada píxel de cada letra. */
+.zoom {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 640px) {
+  .ficha-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ficha-counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .photo-missing {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}

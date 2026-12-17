@@ -1,0 +1,194 @@
+/* La ventana principal de escritorio (MainWindow.axaml): cabecera, captura a la izquierda y el resto a la derecha. */
+
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 32px 28px;
+}
+
+/* Cabecera */
+.header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.logo {
+  display: block;
+}
+
+.header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.header-actions > :first-child {
+  margin-right: 6px;
+}
+
+.template {
+  display: grid;
+  grid-template-columns: 240px 240px minmax(0, 1fr);
+  align-items: end;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 18px 22px;
+}
+
+.template-note {
+  margin: 0 0 10px 8px;
+}
+
+.welcome {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  border-color: var(--amber-border);
+  background: var(--amber-background);
+}
+
+.welcome-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+}
+
+.welcome-input {
+  width: 360px;
+  max-width: 100%;
+}
+
+/* Las dos columnas */
+.columns {
+  display: grid;
+  grid-template-columns: 400px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+  margin-top: 22px;
+}
+
+/* La captura no se va al bajar por los mensajes, como la columna fija de escritorio. */
+.capture {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* Las tarjetas de la derecha */
+.card-head,
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.section-head {
+  padding: 0 4px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+fieldset.field {
+  display: block;
+  border: 0;
+  padding: 0;
+}
+
+fieldset.field > .label {
+  margin-bottom: 6px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* El aviso de que se puede soltar el archivo, sobre toda la página. */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: var(--backdrop);
+  pointer-events: none;
+}
+
+.drop-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border: 1.5px dashed var(--amber);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 32px 48px;
+}
+
+.drop-message .icon {
+  color: var(--amber-text);
+}
+
+@media (max-width: 960px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .capture {
+    position: static;
+  }
+
+  .header {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .header-actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 16px;
+  }
+
+  .template {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,187 @@
+/* El informe TI y la solicitud de Búsqueda y Captura, con sus delitos y sus pruebas. */
+
+.document-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report,
+.warrant {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.report > .hint,
+.warrant > .hint {
+  margin-top: -6px;
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.report-grid .wide {
+  grid-column: span 2;
+}
+
+.report-grid .full {
+  grid-column: 1 / -1;
+}
+
+.warrant-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px 22px;
+}
+
+.warrant-case {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 14px;
+}
+
+.evidence-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  padding: 2px 0 2px 2px;
+}
+
+.evidence-list,
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.evidence-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+}
+
+.evidence-title {
+  flex: 1;
+  margin-left: 2px;
+  font-weight: 600;
+}
+
+/* Delitos: el buscador del Código Penal y la lista de los elegidos */
+.charge-search,
+.charge-list,
+.nothing-found {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nothing-found {
+  align-items: flex-start;
+}
+
+.matches,
+.charges {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.charges {
+  gap: 8px;
+}
+
+.button.match {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  width: 100%;
+  gap: 0;
+  text-align: left;
+}
+
+.match-number {
+  font-weight: 600;
+}
+
+.match-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.match .hint {
+  margin-left: 12px;
+}
+
+.charge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 8px 10px;
+}
+
+.position {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--amber-background);
+  color: var(--amber-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.input.charge-name {
+  font-weight: 600;
+}
+
+.charge-detail {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 8px;
+}
+
+.input.charge-article {
+  color: var(--text-soft);
+}
+
+.input.severity {
+  border-color: var(--border);
+  padding: 4px 10px;
+}
+
+.charge-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.charge-foot .hint:only-child {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .report-grid,
+  .warrant-case {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .report-grid .wide {
+    grid-column: auto;
+  }
+}

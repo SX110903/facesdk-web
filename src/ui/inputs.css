@@ -1,0 +1,188 @@
+/* Campos, casillas y el Masculino / Femenino, como en Temas/Controles.axaml. */
+
+.input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  padding: 9px 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.input::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+.input::selection {
+  background: var(--amber-border);
+}
+
+.input:hover {
+  border-color: var(--border-strong);
+}
+
+.input:focus {
+  border-color: var(--amber);
+  outline: 1px solid var(--amber);
+  outline-offset: -2px;
+}
+
+.input.review {
+  border-color: var(--amber-border);
+  background: var(--amber-background);
+}
+
+.input.review:focus {
+  border-color: var(--amber);
+}
+
+textarea.input {
+  resize: vertical;
+  min-height: 64px;
+  max-height: 220px;
+}
+
+textarea.input.long {
+  min-height: 96px;
+}
+
+/* Un campo de una línea que parte el texto, como un TextBox con TextWrapping. */
+textarea.input.line {
+  min-height: 32px;
+  resize: none;
+  field-sizing: content;
+}
+
+.input.quiet {
+  min-height: 32px;
+  border-color: transparent;
+  background: transparent;
+  padding: 5px 8px;
+  font-size: 14px;
+}
+
+.input.quiet:hover {
+  border-color: var(--border);
+}
+
+.input.quiet:focus {
+  border-color: var(--amber);
+}
+
+select.input {
+  padding-right: 8px;
+  cursor: pointer;
+}
+
+/* Casilla */
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.checkbox:hover {
+  color: var(--text);
+}
+
+.checkbox.strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.box {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.box input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  appearance: none;
+  cursor: pointer;
+}
+
+.box input:checked {
+  border-color: var(--amber);
+  background: var(--amber);
+}
+
+.box input:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.box .icon {
+  position: absolute;
+  inset: 3px;
+  color: var(--on-amber);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.box input:checked + .icon {
+  visibility: visible;
+}
+
+/* Masculino / Femenino */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-raised);
+}
+
+.segmented.review {
+  border-color: var(--amber-border);
+  background: var(--amber-background);
+}
+
+.segment {
+  display: grid;
+  place-items: center;
+  margin: 3px;
+  border-radius: 7px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segment:has(input:checked) {
+  background: var(--amber);
+  color: var(--on-amber);
+  font-weight: 600;
+}
+
+.segment:has(input:focus-visible) {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.segment:has(input:checked:focus-visible) {
+  outline-color: var(--on-amber);
+  outline-offset: -3px;
+}

@@ -65,11 +65,11 @@ El lector de la ficha (`FichaReader`, `CaptureReader`, `RowStitcher`) se porta t
 
 ## Página
 
-Una sola pantalla. A la izquierda, la captura (pegar con Ctrl+V, arrastrar, Abrir…, Capturar pantalla) y sobre ella los recuadros de lo leído. A la derecha, los campos. Debajo, los cuatro mensajes y «Copiar siguiente» (Espacio), que copia el 1, luego el 2, el 3 y el 4 y enseña por cuál va. Después, la tarjeta del Informe TI y la casilla de Busca y Captura.
+Una sola pantalla. A la izquierda, la captura (pegar con Ctrl+V, arrastrar, Abrir…, Capturar la pantalla) y sobre ella los recuadros de lo leído. A la derecha, los campos. Debajo, los cuatro mensajes y «Copiar siguiente» (Espacio), que copia el 1, luego el 2, el 3 y el 4 y enseña por cuál va. Después, la tarjeta del Informe TI y la casilla de Busca y Captura.
 
-«Capturar pantalla» usa `getDisplayMedia`: se elige la ventana del juego, se toma un fotograma y se corta la emisión enseguida.
+«Capturar la pantalla» usa `getDisplayMedia`: se elige la ventana del juego, se toma un fotograma y se corta la emisión enseguida. Si en cinco segundos no llega ningún fotograma (una ventana minimizada no los manda), también se corta y se avisa.
 
-Atajos: Ctrl+V pegar, Ctrl+1 a Ctrl+4 copiar cada mensaje, Ctrl+5 copiar el informe, Ctrl+N nuevo documento, Espacio copiar el siguiente (fuera de los campos de texto).
+Atajos: Ctrl+V pegar, Ctrl+1 a Ctrl+4 copiar cada mensaje, Ctrl+5 copiar el informe, Espacio copiar el siguiente (fuera de los campos de texto). Ctrl+N no: el navegador lo guarda para abrir otra ventana y la página no lo recibe, así que Nuevo documento va solo con su botón.
 
 Los ajustes que en escritorio van en `ajustes.json` (programa, alcance, agente, solicitante, fiscal, tribunal, lugar de firma) se guardan en `localStorage`.
 

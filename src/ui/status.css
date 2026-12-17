@@ -1,0 +1,85 @@
+/* La barra de estado: el color según vaya bien, regular o mal. */
+.status {
+  display: flex;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.status .icon {
+  margin-top: 2px;
+  color: var(--text-soft);
+}
+
+.status p {
+  margin: 0;
+}
+
+.status.success {
+  border-color: var(--green);
+  background: var(--green-background);
+}
+
+.status.success .icon {
+  color: var(--green);
+}
+
+.status.warning {
+  border-color: var(--amber-border);
+  background: var(--amber-background);
+}
+
+.status.warning .icon {
+  color: var(--amber-text);
+}
+
+.status.error {
+  border-color: var(--red);
+  background: var(--red-background);
+}
+
+.status.error .icon {
+  color: var(--red);
+}
+
+/* Las barras de progreso: la lectura, sin fin; la descarga del lector, con lo que lleva. */
+.bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--amber);
+}
+
+.bar.endless > span {
+  width: 30%;
+  animation: endless 1.2s ease-in-out infinite;
+}
+
+@keyframes endless {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar.endless > span {
+    width: 100%;
+    animation: none;
+    opacity: 0.6;
+  }
+}
