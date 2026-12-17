@@ -58,10 +58,10 @@ export class PaddleRecognizer implements TextRecognizer {
 
   constructor(private readonly deps: PaddleDeps) {}
 
-  recognize(image: RgbaImage, preparation: ImagePreparation, signal?: AbortSignal): Promise<OcrPage> {
+  recognize(image: RgbaImage, preparation: ImagePreparation, signal?: AbortSignal, headerBottom = 0): Promise<OcrPage> {
     return this.inTurn(async () => {
       const source = preparation === ImagePreparation.HighContrast ? toDarkTextOnLight(image) : image;
-      return new OcrPage(await this.readPage(source, signal), image.width, image.height);
+      return new OcrPage(await this.readPage(source, signal, headerBottom), image.width, image.height);
     });
   }
 
@@ -96,8 +96,9 @@ export class PaddleRecognizer implements TextRecognizer {
     return this.models;
   }
 
-  private async readPage(image: RgbaImage, signal?: AbortSignal): Promise<OcrWord[]> {
-    const lines = await this.readLines(image, await this.detect(image, signal), null, signal);
+  private async readPage(image: RgbaImage, signal?: AbortSignal, headerBottom = 0): Promise<OcrWord[]> {
+    const boxes = (await this.detect(image, signal)).filter((box) => box.centerY >= headerBottom);
+    const lines = await this.readLines(image, boxes, null, signal);
     return lines
       .filter((line) => line.chars.length > 0 && mean(line.chars.map((c) => c.probability)) >= MinLineScore)
       .flatMap((line) => splitWords(line.chars, inkBounds(image, line.box) ?? line.box));

@@ -24,8 +24,8 @@ export async function decodeImage(blob: Blob): Promise<RgbaImage> {
     context.drawImage(bitmap, 0, 0);
     const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
 
-    // ponytail: un píxel transparente llega negro (el canvas no guarda su color). Escritorio lee
-    // el color de los PNG del portapapeles que vienen con alfa 0; aquí haría falta otro decodificador.
+    // Límite conocido: un píxel transparente llega negro (el canvas no guarda su color). Escritorio
+    // lee el color de los PNG del portapapeles que vienen con alfa 0; aquí haría falta otro decodificador.
     for (let i = 3; i < data.length; i += 4) {
       data[i] = 255;
     }

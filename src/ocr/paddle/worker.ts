@@ -4,8 +4,7 @@
 import type * as Ort from 'onnxruntime-web';
 import { CaptureReader } from '../../core/fichas/captureReader';
 import { RgbaImage } from '../../core/ocr/rgbaImage';
-import { locateFicha } from '../locateFicha';
-import { cropImage } from '../raster';
+import { readFicha } from '../readFicha';
 import { resizeBilinear } from './images';
 import { PaddleRecognizer, type ModelRun, type PaddleModel } from './paddleRecognizer';
 import { parseCharacterDict } from './postprocess';
@@ -18,6 +17,11 @@ const modelFiles: Record<PaddleModel, { file: string; bytes: number }> = {
   detector: { file: 'det.onnx', bytes: 4_826_518 },
   recognizer: { file: 'rec.onnx', bytes: 8_042_023 },
 };
+
+// ONNX Runtime optimiza el grafo de cada modelo al abrirlo. Con un hilo, eso retrasaba entre 50 y
+// 140 ms el lector listo y no leía ni más rápido ni distinto. Con cuatro hilos en Chrome está sin
+// medir: si así leyera más lento, 'basic' aún ahorra unos 25 ms.
+const GraphOptimization: Ort.InferenceSession.SessionOptions['graphOptimizationLevel'] = 'disabled';
 
 let reader: Promise<CaptureReader> | null = null;
 const running = new Map<number, AbortController>();
@@ -45,7 +49,11 @@ async function open(): Promise<CaptureReader> {
   const yml = await (await fetchOk(`${base}paddle/rec.yml`)).text();
   const createSession = async (model: PaddleModel): Promise<ModelRun> => {
     // logSeverityLevel 3: sin los avisos de inicializadores sin usar que trae la conversión de los modelos.
-    const session = await ort.InferenceSession.create(await download(model), { executionProviders: ['wasm'], logSeverityLevel: 3 });
+    const session = await ort.InferenceSession.create(await download(model), {
+      executionProviders: ['wasm'],
+      logSeverityLevel: 3,
+      graphOptimizationLevel: GraphOptimization,
+    });
     const [input] = session.inputNames;
     const [output] = session.outputNames;
     return async (data, dims) => {
@@ -63,6 +71,8 @@ async function open(): Promise<CaptureReader> {
 /** Baja un modelo contando lo que llega, para que la página enseñe cuánto falta la primera vez. */
 async function download(model: PaddleModel): Promise<Uint8Array> {
   const { file, bytes } = modelFiles[model];
+  // Si la descarga anterior se cortó, esta empieza de cero: lo que llegó entonces no cuenta.
+  loaded[model] = 0;
   const response = await fetchOk(`${base}paddle/${file}`);
   const parts: Uint8Array[] = [];
   const stream = response.body!.getReader();
@@ -107,8 +117,7 @@ async function handle(request: Exclude<OcrRequest, { type: 'cancel' }>, signal: 
 
   try {
     const image = new RgbaImage(request.width, request.height, new Uint8ClampedArray(request.data));
-    const area = locateFicha(image);
-    const reading = await ready.read(area === null ? image : cropImage(image, area), signal);
+    const { area, reading } = await readFicha(image, ready, signal);
     post({ type: 'done', id: request.id, area, reading });
   } catch (error) {
     post({ type: 'failed', id: request.id, message: messageOf(error), unavailable: false });

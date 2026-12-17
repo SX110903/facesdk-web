@@ -20,6 +20,7 @@ const underPhoto = (area: Box) => area.centerX < 600;
 /** Devuelve páginas preparadas. Para la composición escribe cada texto en su fila. */
 class ScriptedRecognizer implements TextRecognizer {
   readonly calls: string[] = [];
+  readonly headers: (number | undefined)[] = [];
   readonly lineCalls: { area: Box; alphabet: string }[] = [];
   line: (area: Box) => OcrLine = () => ({ text: '', confidence: 0 });
 
@@ -29,8 +30,9 @@ class ScriptedRecognizer implements TextRecognizer {
     private readonly compositeText: readonly string[] = [],
   ) {}
 
-  recognize(_image: RgbaImage, preparation: ImagePreparation): Promise<OcrPage> {
+  recognize(_image: RgbaImage, preparation: ImagePreparation, _signal?: AbortSignal, headerBottom?: number): Promise<OcrPage> {
     this.calls.push(preparation);
+    this.headers.push(headerBottom);
     return Promise.resolve(this.calls.length === 1 ? this.first : this.second);
   }
 
@@ -69,6 +71,25 @@ describe('CaptureReader', () => {
 
     expect(reading.ficha.residence).toBe('Adams');
     expect(recognizer.calls).toEqual([ImagePreparation.HighContrast, ImagePreparation.Original]);
+  });
+
+  it('does not read the original image when the first pass read nothing', async () => {
+    const game = new PageBuilder().text('Sinner St', 300, 905, 22).build(1920, 1080);
+    const recognizer = new ScriptedRecognizer(game, new MdcCapture().toPage());
+
+    const reading = await new CaptureReader(recognizer).read(image);
+
+    expect(recognizer.calls).toEqual([ImagePreparation.HighContrast]);
+    expect(reading.missingFields).toHaveLength(9);
+  });
+
+  it('leaves what is above the bar out of both page passes', async () => {
+    const partial = new MdcCapture({ residence: '' }).toPage();
+    const recognizer = new ScriptedRecognizer(partial, new MdcCapture({ residence: 'Adams' }).toPage());
+
+    await new CaptureReader(recognizer).read(image, undefined, 98);
+
+    expect(recognizer.headers).toEqual([98, 98]);
   });
 
   it('reads lone numbers again next to their label', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Box } from '../core/ocr/ocrPage';
 import { RgbaImage } from '../core/ocr/rgbaImage';
-import { cropImage } from './raster';
+import { cropImage, shrinkImage } from './raster';
 
 // Cada píxel lleva su posición: rojo = x, verde = y.
 function numbered(width: number, height: number): RgbaImage {
@@ -43,5 +43,22 @@ describe('cropImage', () => {
 
     expect([crop.width, crop.height]).toEqual([2, 2]);
     expect(positions(crop)).toEqual(['0,2', '1,2', '0,3', '1,3']);
+  });
+});
+
+describe('shrinkImage', () => {
+  it('averages the pixels that fall in each one', () => {
+    const image = new RgbaImage(4, 2, Uint8ClampedArray.from([0, 0, 0, 255, 100, 0, 0, 255, 8, 8, 8, 255, 8, 8, 8, 255, 200, 0, 0, 255, 100, 0, 0, 255, 8, 8, 8, 255, 8, 8, 8, 255]));
+
+    const small = shrinkImage(image, 2, 1);
+
+    expect([...small.data]).toEqual([100, 0, 0, 255, 8, 8, 8, 255]);
+  });
+
+  it('shares the pixels on the edge between both sides', () => {
+    // De tres a dos: el del medio pone la mitad en cada uno.
+    const image = new RgbaImage(3, 1, Uint8ClampedArray.from([0, 0, 0, 255, 90, 90, 90, 255, 180, 180, 180, 255]));
+
+    expect([...shrinkImage(image, 2, 1).data]).toEqual([30, 30, 30, 255, 150, 150, 150, 255]);
   });
 });

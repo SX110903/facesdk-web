@@ -1,4 +1,4 @@
-import { Box, type OcrPage } from '../ocr/ocrPage';
+import { Box, type OcrPage, type OcrWord } from '../ocr/ocrPage';
 import { type Phrase, PhraseGrouper } from '../ocr/phrase';
 import { TextKey } from '../ocr/textKey';
 import { Ficha, FichaField, FichaFields, Sex } from './ficha';
@@ -34,9 +34,20 @@ const unsureBelow: ReadonlyMap<FichaField, number> = new Map([
 
 const headings = ['mobile data computer', 'ficha gubernamental', 'informacion personal', 'editar ficha'];
 
+// Los títulos que solo tiene la Ficha Gubernamental.
+const fichaHeadings = ['ficha gubernamental', 'informacion personal'];
+
+// Ancho mínimo de cada cifra, en alturas de su recuadro. En el corpus, el más estrecho de los
+// números bien leídos es el 11, de media altura por cifra; el icono de alerta leído como un 4
+// («44» por un 4) se queda en 0,4.
+const minDigitWidth = 0.45;
+
 // Cuánto puede separarse una etiqueta de la columna, en alturas de letra. Da margen por
 // si el OCR pierde la primera palabra ("ByC", "Nº").
 const maxLabelDrift = 4;
+
+// Filas de la tabla, con etiqueta y valor, que hacen falta para dar la captura por una ficha.
+const minTableRows = 2;
 
 // En la captura medida, de lo alto del nombre a lo alto del código de debajo hay 25 px; la foto
 // mide 230 de lado y acaba 17 px por encima del nombre.
@@ -69,11 +80,11 @@ export class FichaReader {
       activeByC: readNumber(FichaField.ActiveByC, labels, phrases, sources),
       bolos: readNumber(FichaField.Bolos, labels, phrases, sources),
       arrests: readNumber(FichaField.Arrests, labels, phrases, sources),
-      photoLoaded: !phrases.some((p) => p.key.includes('editar ficha')),
+      photoLoaded: !phrases.some(isNoPhotoText),
     });
 
     const leftColumn = leftColumnOf(page, phrases, labels);
-    const caption = captionOf(leftColumn);
+    const caption = captionOf(leftColumn, labels);
     const name = nameOf(leftColumn, caption);
 
     ficha = ficha.with({
@@ -88,7 +99,7 @@ export class FichaReader {
       }
     }
 
-    doubts.push(...unsureValues(page, sources));
+    doubts.push(...unsureValues(ficha, page, sources));
     const photo = name !== null && ficha.photoLoaded ? photoAbove(name, caption) : null;
     return new FichaReading(ficha, doubts, rowsToRetry(ficha, labels, phrases), photo, sources, caption?.bounds ?? null);
   }
@@ -98,18 +109,33 @@ export class FichaReader {
   }
 }
 
-/** Los valores con alguna palabra leída con poca confianza. */
-function unsureValues(page: OcrPage, sources: Sources): ReadingNote[] {
+/** Los valores con alguna palabra leída con poca confianza o con cifras que no caben en su recuadro. */
+function unsureValues(ficha: Ficha, page: OcrPage, sources: Sources): ReadingNote[] {
   const notes: ReadingNote[] = [];
   for (const [field, threshold] of unsureBelow) {
     const box = sources.get(field);
-    const confidences = box === undefined ? [] : page.words.filter((w) => overlaps(w.bounds, box)).map((w) => w.confidence);
-    if (confidences.some((c) => c !== undefined && c < threshold)) {
+    const words = box === undefined ? [] : page.words.filter((w) => overlaps(w.bounds, box));
+    if (words.some((w) => w.confidence !== undefined && w.confidence < threshold) || tooNarrow(ficha[field], words)) {
       notes.push(new ReadingNote(field, unsureReading));
     }
   }
 
   return notes;
+}
+
+/**
+ * Un número de varias cifras en un recuadro demasiado estrecho para ellas: una cifra de más que
+ * el OCR da con buena confianza, como el icono de alerta leído como un 4. De una sola cifra no se
+ * mira: el 1 es igual de estrecho.
+ */
+function tooNarrow(value: Ficha[FichaField], words: readonly OcrWord[]): boolean {
+  const digits = words.filter((w) => /[0-9]/.test(w.text));
+  if (typeof value !== 'number' || value < 10 || digits.length === 0) {
+    return false;
+  }
+
+  const box = digits.map((w) => w.bounds).reduce((all, b) => all.union(b));
+  return box.width < minDigitWidth * box.height * String(value).length;
 }
 
 function overlaps(a: Box, b: Box): boolean {
@@ -170,8 +196,13 @@ function rowsToRetry(ficha: Ficha, labels: Labels, phrases: readonly Phrase[]): 
  */
 function findLabels(phrases: readonly Phrase[]): Labels {
   const labels = new Map<FichaField, Phrase>();
-  const candidates = labelSpecs
-    .map((spec) => ({ field: spec.field, matches: phrases.filter((p) => isLabel(p, spec.keyWords)) }))
+  const looks = labelSpecs.map((spec) => ({ field: spec.field, matches: phrases.filter((p) => isLabel(p, spec.keyWords)) }));
+  // Una frase que parece la etiqueta de dos campos es texto corrido, como «Edad 23, raza
+  // caucásica» en un chat: en la ficha cada etiqueta va sola en su fila.
+  const all = looks.flatMap((c) => c.matches);
+  const prose = new Set(all.filter((p, i) => all.indexOf(p) !== i));
+  const candidates = looks
+    .map((c) => ({ field: c.field, matches: c.matches.filter((p) => !prose.has(p)) }))
     .filter((c) => c.matches.length > 0);
 
   if (candidates.length === 0) {
@@ -188,7 +219,10 @@ function findLabels(phrases: readonly Phrase[]): Labels {
     }
   }
 
-  return labels;
+  // Una etiqueta suelta no es la tabla: «Edad 23» o «Raza: caucásica» en el chat llevan el valor
+  // dentro de la misma frase. En la ficha cada etiqueta tiene el suyo a la derecha.
+  const withValue = [...labels.keys()].filter((field) => valuesOf(field, labels, phrases).length > 0);
+  return withValue.length >= minTableRows ? labels : new Map();
 }
 
 function isLabel(phrase: Phrase, keyWords: readonly string[]): boolean {
@@ -295,9 +329,14 @@ function readCode(labels: Labels, phrases: readonly Phrase[], caption: Phrase | 
 
 /**
  * Lo que queda a la izquierda de la tabla: la foto, el nombre y el código. Sin etiquetas
- * se toma el primer tercio, que es lo que ocupa esa columna en la ficha.
+ * se toma el primer tercio, que es lo que ocupa esa columna en la ficha. Sin etiquetas ni
+ * títulos de la ficha no hay ficha: lo de la izquierda sería el chat o el mapa del juego.
  */
 function leftColumnOf(page: OcrPage, phrases: readonly Phrase[], labels: Labels): Phrase[] {
+  if (labels.size === 0 && !phrases.some(isFichaHeading)) {
+    return [];
+  }
+
   const tableStart = labels.size > 0 ? Math.min(...[...labels.values()].map((l) => l.bounds.x)) : page.width / 3;
 
   return phrases
@@ -306,17 +345,48 @@ function leftColumnOf(page: OcrPage, phrases: readonly Phrase[], labels: Labels)
 }
 
 /**
- * El código pequeño bajo la foto. Cualquier palabra de cuatro letras lo parece, así que
- * gana la que lleva almohadilla y, si no, la más baja de la columna.
+ * El «Editar ficha» que sale en lugar de la foto cuando no carga. Es de la letra más pequeña de la
+ * ficha y en una captura reducida sale como «Edta ficha» o «Edltar ficna»; si no se reconoce, la
+ * ficha pasa por tener foto sin ningún aviso. Se compara palabra a palabra, con más margen en la
+ * primera: la frase entera se parece también a algún nombre («Edita Rica»).
  */
-function captionOf(leftColumn: readonly Phrase[]): Phrase | null {
+function isNoPhotoText(phrase: Phrase): boolean {
+  const [first, second, ...rest] = phrase.key.split(' ');
+  const resembles = rest.length === 0 && TextKey.distance(first ?? '', 'editar') <= 2 && TextKey.resembles(second ?? '', 'ficha');
+  return resembles || phrase.key.includes('editar ficha');
+}
+
+/** Un título de la ficha solo en su línea; en una frase del chat («te paso la ficha gubernamental») no cuenta. */
+function isFichaHeading(phrase: Phrase): boolean {
+  return phrase.key.split(' ').length <= 3 && fichaHeadings.some((h) => phrase.key.includes(h));
+}
+
+/**
+ * El código pequeño bajo la foto. Cualquier palabra de cuatro letras lo parece, así que gana
+ * la que está a la altura de la tabla (con dos fichas pegadas, la otra queda fuera), luego la
+ * que lleva almohadilla y, si no, la más baja de la columna.
+ */
+function captionOf(leftColumn: readonly Phrase[], labels: Labels): Phrase | null {
   const hash = (p: Phrase) => (p.text.trimStart().startsWith('#') ? 1 : 0);
+  const table = tableSpan(labels);
+  const besideTable = (p: Phrase) => (table !== null && p.bounds.centerY >= table.top && p.bounds.centerY <= table.bottom ? 1 : 0);
 
   return (
     leftColumn
       .filter((p) => p.words.length === 1 && OcrValues.code(p.text) !== null)
-      .sort((a, b) => hash(b) - hash(a) || b.bounds.bottom - a.bounds.bottom)[0] ?? null
+      .sort((a, b) => besideTable(b) - besideTable(a) || hash(b) - hash(a) || b.bounds.bottom - a.bounds.bottom)[0] ?? null
   );
+}
+
+/** De la primera etiqueta a la última, con dos alturas de letra de margen. Null sin etiquetas. */
+function tableSpan(labels: Labels): { top: number; bottom: number } | null {
+  const rows = [...labels.values()].map((label) => label.bounds);
+  if (rows.length === 0) {
+    return null;
+  }
+
+  const margin = 2 * median(rows.map((row) => row.height));
+  return { top: Math.min(...rows.map((row) => row.y)) - margin, bottom: Math.max(...rows.map((row) => row.bottom)) + margin };
 }
 
 /**

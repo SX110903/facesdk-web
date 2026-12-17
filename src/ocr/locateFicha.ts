@@ -6,6 +6,20 @@ interface Bar {
   readonly y: number;
   readonly right: number;
   readonly bottom: number;
+  /** Brillo del fondo de la ventana en la fila below. */
+  readonly background: number;
+  /** Una fila poco por debajo de la barra, donde ya no llega su amarillo y se ve el fondo de la ventana. */
+  readonly below: number;
+}
+
+/** Dónde está la ficha en la captura y dónde acaba su barra amarilla, en píxeles de la captura. */
+export interface FichaLocation {
+  readonly area: Box;
+  readonly barBottom: number;
+  /** Lo que mide la barra entera, aunque algo tape un extremo o el borde de la pantalla la corte. */
+  readonly barWidth: number;
+  /** Algo tapa un extremo de la barra y no se sabe cuál: el área se ha alargado por los dos. */
+  readonly unknownEnd: boolean;
 }
 
 // Se mira un píxel de cada StepX en cada fila de cada StepY: la barra mide cientos de píxeles.
@@ -18,8 +32,28 @@ const MinBarHeight = 8;
 const MinBarRatio = 6;
 const MaxBarRatio = 50;
 
+// La barra entera mide 21,2 veces su alto. Si se ve bastante más corta, algo tapa un extremo.
+const BarRatio = 21.2;
+const MinVisibleRatio = 20;
+
+// Junto a un extremo de la barra se ve el margen de la ventana, con el brillo de su fondo; el JPEG
+// lo mueve unos pocos niveles. Si se aparta más, algo tapa ese extremo: un recuadro negro lo
+// oscurece y uno gris, como una notificación, lo aclara.
+const MaxMarginShift = 10;
+
+// Debajo de la barra, junto al extremo que no se alarga, el margen de la ventana es el fondo casi
+// exacto. Un recuadro que baje hasta allí lo deja algo más claro, más oscuro o con algo de color.
+const MarginTolerance = 4;
+
+// Debajo de lo que falta de la barra, la parte que ha de ser fondo de la ventana para alargar por ese
+// lado. Pasado el borde de la ventana empieza el juego, que a veces es igual de oscuro.
+const MinBackgroundShare = 0.9;
+
 // Hueco dentro de la barra que no la corta: las letras del título.
 const MaxRunGap = 16;
+
+// La franja del título mide la mitad que la barra; lo gris que siga por encima ya es el juego.
+const MaxStripHeight = 0.55;
 
 // Entre dos paneles hay un cuarto del alto de la barra; bajo el último, la ventana sigue más de
 // medio alto. Pasado este hueco ya no queda ficha: lo de debajo es el juego, que puede ser gris.
@@ -30,18 +64,25 @@ const MaxPanelGap = 0.45;
  * amarilla de «Ficha Gubernamental», si la captura empieza ahí) hasta el final del último panel,
  * y del ancho de la barra. Null si no aparece la barra: entonces se lee la captura entera.
  */
-export function locateFicha(image: RgbaImage): Box | null {
-  const bar = findBar(image);
-  if (bar === null) {
+export function locateFicha(image: RgbaImage): FichaLocation | null {
+  const bars = findBars(image);
+  if (bars.length === 0) {
     return null;
   }
 
+  // La más ancha es la ficha. Si hay otra debajo, como dos capturas pegadas, acaba donde empieza aquella.
+  const bar = bars.reduce((best, other) => (other.right - other.x > best.right - best.x ? other : best));
+  const next = bars.find((other) => other.y >= bar.bottom);
+  const end = next === undefined ? image.height : titleTop(image, next);
+  const whole = { ...bar, ...widened(image, bar) };
   const top = titleTop(image, bar);
-  return new Box(bar.x, top, bar.right - bar.x, panelsBottom(image, bar) - top);
+  const area = new Box(whole.x, top, whole.right - whole.x, panelsBottom(image, whole, end) - top);
+  return { area, barBottom: bar.bottom, barWidth: fullWidth(bar), unknownEnd: whole.unknownEnd };
 }
 
-function findBar(image: RgbaImage): Bar | null {
-  let best: Bar | null = null;
+/** Las barras amarillas de la captura, de arriba abajo. */
+function findBars(image: RgbaImage): Bar[] {
+  const bars: Bar[] = [];
   let band: { top: number; bottom: number; left: number; right: number } | null = null;
 
   for (let y = 0; y < image.height + StepY; y += StepY) {
@@ -50,8 +91,8 @@ function findBar(image: RgbaImage): Bar | null {
 
     if (band !== null && !continues) {
       const bar = refine(image, band);
-      if (bar !== null && (best === null || bar.right - bar.x > best.right - best.x)) {
-        best = bar;
+      if (bar !== null) {
+        bars.push(bar);
       }
 
       band = null;
@@ -66,7 +107,7 @@ function findBar(image: RgbaImage): Bar | null {
       : { top: band.top, bottom: y, left: Math.min(band.left, run.start), right: Math.max(band.right, run.end) };
   }
 
-  return best;
+  return bars;
 }
 
 /** El tramo amarillo más largo de la fila, si llega a MinBarWidth. */
@@ -141,12 +182,88 @@ function refine(image: RgbaImage, band: { top: number; bottom: number; left: num
   }
 
   // Debajo de la barra empieza la ficha, oscura. Un cartel amarillo del juego no suele tenerla.
+  // Su brillo es la referencia de los grises de la ficha: un filtro del juego o una captura HDR
+  // los mueven todos a la vez.
   const below = Math.min(image.height - 1, bottom + Math.max(2, Math.round(height / 5)));
-  if (share(image, x, right, below, (pixels, px, py) => brightness(pixels, px, py) < 60) < 0.6) {
+  const lumas: number[] = [];
+  for (let px = x; px <= right; px += StepX) {
+    lumas.push(brightness(image, px, below));
+  }
+
+  if (lumas.filter((value) => value < 60).length < 0.6 * lumas.length) {
     return null;
   }
 
-  return { x, y: top, right: right + 1, bottom };
+  return { x, y: top, right: right + 1, bottom, background: lumas.sort((a, b) => a - b)[lumas.length >> 1]!, below };
+}
+
+/**
+ * Los extremos de la ficha cuando algo tapa un extremo de la barra: el chat del juego, una
+ * notificación o el borde de la pantalla. Por el lado tapado se alarga hasta lo que mide la barra
+ * entera; por el otro, junto a la barra se ve el margen de la ventana. Un recuadro casi del color
+ * del fondo no se distingue de ese margen, y entonces se mira debajo de la barra: por el lado
+ * tapado el fondo de la ventana sigue todo lo que falta y por el otro se acaba en el borde de la
+ * ventana. Pero el recuadro puede bajar hasta allí y el juego de al lado puede ser igual de oscuro,
+ * así que solo se alarga un lado si junto al otro también se ve el margen debajo de la barra. Si
+ * no, se alargan los dos, porque un recorte por la mitad del nombre o de los valores los deja a
+ * medias, y se avisa: lo que haya del juego al otro lado se lee como valores.
+ */
+function widened(image: RgbaImage, bar: Bar): { x: number; right: number; unknownEnd: boolean } {
+  const missing = fullWidth(bar) - (bar.right - bar.x);
+  if (missing === 0) {
+    return { x: bar.x, right: bar.right, unknownEnd: false };
+  }
+
+  // A x1 aún cae dentro de los 6 px de fondo que hay entre la barra y el borde de la ventana.
+  const reach = Math.max(3, Math.round((bar.bottom - bar.y) / 18));
+  const leftMargin = bar.x - reach;
+  const rightMargin = bar.right - 1 + reach;
+  let left = isCovered(image, bar, leftMargin);
+  let right = isCovered(image, bar, rightMargin);
+  if (left === right) {
+    const continues = (from: number): boolean =>
+      share(image, from, from + missing - 1, bar.below, (pixels, x, y) => isBackground(pixels, x, y, bar.background)) >= MinBackgroundShare;
+    left = continues(bar.x - missing);
+    right = continues(bar.right);
+    if (left !== right && !isBackground(image, left ? rightMargin : leftMargin, bar.below, bar.background, MarginTolerance)) {
+      left = true;
+      right = true;
+    }
+  }
+
+  const x = Math.max(0, bar.x - (left || !right ? missing : 0));
+  const end = Math.min(image.width, bar.right + (right || !left ? missing : 0));
+  // Si un lado ya acaba en el borde de la imagen, no se le añade nada y no hay nada que adivinar.
+  return { x, right: end, unknownEnd: left === right && x < bar.x && end > bar.right };
+}
+
+/** La barra como se ve o, si se ve bastante más corta de lo que da su alto, lo que mediría entera. */
+function fullWidth(bar: Bar): number {
+  const height = bar.bottom - bar.y;
+  return bar.right - bar.x >= MinVisibleRatio * height ? bar.right - bar.x : Math.round(BarRatio * height);
+}
+
+/**
+ * Si la columna x, a la altura de la barra, cae fuera de la imagen o no tiene el brillo del margen
+ * de la ventana. El amarillo que asome no cuenta: el JPEG también mancha de amarillo el margen del
+ * extremo que no está tapado. Un recuadro que deje la barra igual de apagada que el fondo no se ve
+ * aquí; lo resuelve lo que hay debajo de la barra.
+ */
+function isCovered(image: RgbaImage, bar: Bar, x: number): boolean {
+  if (x < 0 || x >= image.width) {
+    return true;
+  }
+
+  let covered = 0;
+  let rows = 0;
+  for (let y = bar.y; y < bar.bottom; y += StepY) {
+    rows++;
+    if (Math.abs(brightness(image, x, y) - bar.background) > MaxMarginShift) {
+      covered++;
+    }
+  }
+
+  return covered > rows / 2;
 }
 
 /**
@@ -160,13 +277,25 @@ function titleTop(image: RgbaImage, bar: Bar): number {
   const limit = Math.max(0, bar.y - 2 * height);
   const rowIs = (y: number, needed: number, test: PixelTest): boolean => share(image, bar.x, bar.right - 1, y, test) >= needed;
 
-  let y = bar.y - 1;
-  while (y >= limit && rowIs(y, 0.8, (pixels, x, py) => brightness(pixels, x, py) <= 25)) {
+  // La fila pegada a la barra sale mezclada con su amarillo si la captura se ha reducido.
+  let y = bar.y - 2;
+  while (y >= limit && rowIs(y, 0.8, (pixels, x, py) => brightness(pixels, x, py) <= bar.background + 7)) {
     y--;
   }
 
-  const stripBottom = y;
-  while (y >= limit && rowIs(y, 0.75, isGray)) {
+  // Entre el hueco y la franja queda una fila mezclada de los dos; en un JPEG reducido, unas pocas
+  // que se llevan el color del juego.
+  const isStrip: PixelTest = (pixels, x, py) => isGray(pixels, x, py, bar.background);
+  const blendRows = Math.max(1, Math.round(height / 10));
+  const gapTop = y;
+  let stripBottom = y;
+  while (gapTop - stripBottom < blendRows && stripBottom >= limit && !rowIs(stripBottom, 0.75, isStrip)) {
+    stripBottom--;
+  }
+
+  y = stripBottom;
+  const stripRows = Math.round(MaxStripHeight * height);
+  while (y >= limit && stripBottom - y < stripRows && rowIs(y, 0.75, isStrip)) {
     y--;
   }
 
@@ -177,20 +306,22 @@ function titleTop(image: RgbaImage, bar: Bar): number {
  * Debajo de la barra, los paneles: gris algo más claro que el fondo y con una franja de color
  * arriba. Se baja mientras sigan apareciendo; el final del último es el final de la ficha.
  */
-function panelsBottom(image: RgbaImage, bar: Bar): number {
+function panelsBottom(image: RgbaImage, bar: Bar, end: number): number {
   const height = bar.bottom - bar.y;
   let lastPanel = -1;
 
-  for (let y = bar.bottom; y < image.height; y++) {
-    if (share(image, bar.x, bar.right - 1, y, isPanel) >= 0.35) {
+  for (let y = bar.bottom; y < end; y++) {
+    if (share(image, bar.x, bar.right - 1, y, (pixels, x, py) => isPanel(pixels, x, py, bar.background)) >= 0.35) {
       lastPanel = y;
     } else if (lastPanel < 0 ? y - bar.bottom > 2 * height : y - lastPanel > MaxPanelGap * height) {
       break;
     }
   }
 
-  // Sin paneles a la vista, lo que mide la ficha de ejemplo con ese ancho de barra, con margen.
-  return lastPanel < 0 ? Math.min(image.height, bar.y + Math.ceil(0.4 * (bar.right - bar.x))) : lastPanel + 1;
+  // Sin paneles a la vista, lo que mide la ficha de ejemplo con ese ancho de barra, con margen. Si
+  // solo se ve la franja de color del primero, un filtro muy fuerte ha dejado su gris igual que el
+  // fondo: tampoco se sabe dónde acaban.
+  return lastPanel - bar.bottom < height ? Math.min(end, bar.y + Math.ceil(0.4 * (bar.right - bar.x))) : lastPanel + 1;
 }
 
 type PixelTest = (image: RgbaImage, x: number, y: number) => boolean;
@@ -220,24 +351,40 @@ function isBarYellow(image: RgbaImage, x: number, y: number): boolean {
 }
 
 // El gris del panel o el color vivo de su franja (ámbar o rojo).
-function isPanel(image: RgbaImage, x: number, y: number): boolean {
+function isPanel(image: RgbaImage, x: number, y: number, background: number): boolean {
   const i = (y * image.width + x) * 4;
   const { data } = image;
   const red = data[i]!;
   const green = data[i + 1]!;
   const blue = data[i + 2]!;
-  return isGray(image, x, y) || (Math.max(red, green, blue) - Math.min(red, green, blue) >= 100 && luma(red, green, blue) >= 60);
+  return isGray(image, x, y, background) || (Math.max(red, green, blue) - Math.min(red, green, blue) >= 100 && luma(red, green, blue) >= 60);
 }
 
-// El gris neutro de los paneles y de la franja del título, algo más claro que el fondo.
-function isGray(image: RgbaImage, x: number, y: number): boolean {
+// El gris neutro de los paneles y de la franja del título: unos 12 niveles más claro que el fondo
+// en la captura de ejemplo (30 y 32 sobre 18). Con un filtro del juego quedan entre 7 y 14.
+function isGray(image: RgbaImage, x: number, y: number, background: number): boolean {
   const i = (y * image.width + x) * 4;
   const { data } = image;
   const red = data[i]!;
   const green = data[i + 1]!;
   const blue = data[i + 2]!;
   const value = luma(red, green, blue);
-  return Math.max(red, green, blue) - Math.min(red, green, blue) <= 12 && value >= 26 && value <= 45;
+  return Math.max(red, green, blue) - Math.min(red, green, blue) <= 12 && value >= background + 6 && value <= background + 27;
+}
+
+// El fondo de la ventana: gris neutro y con el brillo que tiene debajo de la barra, con tolerance
+// niveles de brillo de más o de menos y cuatro más de color, que el JPEG añade.
+function isBackground(image: RgbaImage, x: number, y: number, background: number, tolerance = 8): boolean {
+  if (x < 0 || x >= image.width) {
+    return false;
+  }
+
+  const i = (y * image.width + x) * 4;
+  const { data } = image;
+  const red = data[i]!;
+  const green = data[i + 1]!;
+  const blue = data[i + 2]!;
+  return Math.max(red, green, blue) - Math.min(red, green, blue) <= tolerance + 4 && Math.abs(luma(red, green, blue) - background) <= tolerance;
 }
 
 function brightness(image: RgbaImage, x: number, y: number): number {

@@ -1,7 +1,7 @@
 import { Box } from '../ocr/ocrPage';
 import type { RgbaImage } from '../ocr/rgbaImage';
 import { ImagePreparation, type TextRecognizer } from '../ocr/textRecognizer';
-import { FichaField } from './ficha';
+import { FichaField, FichaFields } from './ficha';
 import { FichaReader, numericFields } from './fichaReader';
 import type { FichaReading } from './fichaReading';
 import { RowStitcher } from './rowStitcher';
@@ -12,26 +12,28 @@ const digits = '0123456789';
 /**
  * Lee una captura en hasta tres pasadas. La primera, con la imagen en alto contraste, lee
  * casi todo. Si faltan números de la tabla, se leen sus filas por separado. Si aún falta
- * algo, se repite con la imagen original y se completan los huecos. Al final se releen el
- * código y los números dudosos, cada uno en su recuadro, para marcar lo que no cuadre.
+ * algo, se repite con la imagen original y se completan los huecos; si no leyó nada, no hay
+ * ficha que completar. Al final se releen el código y los números dudosos, cada uno en su
+ * recuadro, para marcar lo que no cuadre.
  */
 export class CaptureReader {
   constructor(private readonly recognizer: TextRecognizer) {}
 
-  async read(image: RgbaImage, signal?: AbortSignal): Promise<FichaReading> {
-    let reading = await this.readPage(image, ImagePreparation.HighContrast, signal);
+  /** headerBottom: dónde acaba la barra amarilla, si se sabe; lo de encima no se lee. */
+  async read(image: RgbaImage, signal?: AbortSignal, headerBottom = 0): Promise<FichaReading> {
+    let reading = await this.readPage(image, ImagePreparation.HighContrast, headerBottom, signal);
     reading = await this.retryRows(image, reading, signal);
 
-    if (!reading.isComplete) {
-      const original = await this.readPage(image, ImagePreparation.Original, signal);
+    if (!reading.isComplete && reading.missingFields.length < FichaFields.all.length) {
+      const original = await this.readPage(image, ImagePreparation.Original, headerBottom, signal);
       reading = reading.completeWith(original);
     }
 
     return this.checkFields(image, reading, signal);
   }
 
-  private async readPage(image: RgbaImage, preparation: ImagePreparation, signal?: AbortSignal): Promise<FichaReading> {
-    const page = await this.recognizer.recognize(image, preparation, signal);
+  private async readPage(image: RgbaImage, preparation: ImagePreparation, headerBottom: number, signal?: AbortSignal): Promise<FichaReading> {
+    const page = await this.recognizer.recognize(image, preparation, signal, headerBottom);
     return FichaReader.read(page);
   }
 

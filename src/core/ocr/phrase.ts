@@ -32,8 +32,12 @@ export class Phrase {
     this.box = this.box.union(word.bounds);
   }
 
+  /**
+   * Con la altura de la más baja: los dos iconos de alerta de ByC y BOLO pueden volver como un
+   * solo recuadro que abarca las dos filas, y con la más alta contaba como de las dos.
+   */
   sharesRowWith(other: Phrase): boolean {
-    const height = Math.max(this.bounds.height, other.bounds.height);
+    const height = Math.min(this.bounds.height, other.bounds.height);
     return Math.abs(this.bounds.centerY - other.bounds.centerY) <= height * 0.6;
   }
 

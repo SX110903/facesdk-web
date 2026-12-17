@@ -20,7 +20,11 @@ export interface OcrLine {
 }
 
 export interface TextRecognizer {
-  recognize(image: RgbaImage, preparation: ImagePreparation, signal?: AbortSignal): Promise<OcrPage>;
+  /**
+   * Lee la imagen entera. Las líneas con el centro por encima de headerBottom no se leen: son el
+   * título de la ventana y la barra amarilla, que no llevan ningún dato de la ficha.
+   */
+  recognize(image: RgbaImage, preparation: ImagePreparation, signal?: AbortSignal, headerBottom?: number): Promise<OcrPage>;
 
   /**
    * Monta la imagen compuesta con trozos de image, la lee en alto contraste y devuelve las

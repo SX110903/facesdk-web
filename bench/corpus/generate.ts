@@ -3,7 +3,20 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createCanvas, type Canvas } from '@napi-rs/canvas';
-import { BarLeft, BarWidth, FichaImage, LastPanelBottom, type FichaImageInit } from './fichaImage';
+import {
+  BarHeight,
+  BarLeft,
+  BarTop,
+  BarWidth,
+  FichaHeight,
+  FichaImage,
+  LastPanelBottom,
+  PhotoLeft,
+  PhotoSide,
+  PhotoTop,
+  ValuesRight,
+  type FichaImageInit,
+} from './fichaImage';
 
 const Count = 40;
 const Seed = 20261217;
@@ -23,14 +36,25 @@ export interface Truth {
   readonly photoLoaded: boolean;
 }
 
+/**
+ * png: tal cual; small: reducida al 75 %, como en una pantalla pequeña; large: con zoom de 1,5;
+ * jpeg: calidad 60; frame: dentro de una pantalla de 1920 x 1080. Las demás son las capturas con las
+ * que fallaba el OCR: tight, recortada a mano con el borde derecho pegado a los valores; edge, con la
+ * ventana cortada por el borde de la pantalla; half y half-jpeg, una pantalla reducida a la mitad;
+ * tonal, con un filtro del juego (gamma 1,1 o contraste 1,05); occluded, con un recuadro translúcido
+ * del juego sobre un extremo de la barra.
+ */
+export type Variant = 'png' | 'small' | 'large' | 'jpeg' | 'frame' | 'tight' | 'edge' | 'half' | 'half-jpeg' | 'tonal' | 'occluded';
+
 export interface CorpusEntry {
   readonly file: string;
-  /** png: tal cual; small: reducida al 75 %, como la vista previa de Discord; large: con zoom de 1,5; jpeg: calidad 60; frame: dentro de una pantalla de 1920 x 1080. */
-  readonly variant: 'png' | 'small' | 'large' | 'jpeg' | 'frame';
+  readonly variant: Variant;
   readonly ficha: string;
   readonly truth: Truth;
-  /** Solo en frame: dónde está la ficha (de la franja del título al final del último panel), [x, y, ancho, alto]. */
+  /** Dónde tiene que encontrar la ficha locateFicha (de la franja del título al final del último panel), [x, y, ancho, alto]. */
   readonly area?: readonly [number, number, number, number];
+  /** Dónde está la foto, [x, y, lado], para comprobar el recorte que va al informe. */
+  readonly photo: readonly [number, number, number];
 }
 
 const maleNames = ['Iker', 'Hugo', 'Pablo', 'Tomas', 'Dario', 'Bruno', 'Oscar', 'Ivan', 'Bosco', 'Ruben', 'Gonzalo', 'Mateo'];
@@ -68,6 +92,8 @@ function random(seed: number): () => number {
 const next = random(Seed);
 const pick = <T>(items: ArrayLike<T>): T => items[Math.floor(next() * items.length)]!;
 const chance = (probability: number): boolean => next() < probability;
+// Las variantes que se añadieron después tiran de otra serie: así las de antes salen igual que siempre.
+const more = random(Seed + 1);
 
 // Casi siempre una cifra y muchas veces 0, como en las fichas de verdad.
 function count(): number {
@@ -122,25 +148,25 @@ function scaled(canvas: Canvas, scale: number): Canvas {
 }
 
 /** Una pantalla del juego de noche: cielo, edificios con ventanas encendidas y el minimapa. */
-function frame(): Canvas {
+function frame(rand = next): Canvas {
   const canvas = createCanvas(1920, 1080);
   const context = canvas.getContext('2d');
   const sky = context.createLinearGradient(0, 0, 0, 1080);
-  sky.addColorStop(0, `rgb(${20 + next() * 30}, ${25 + next() * 30}, ${50 + next() * 40})`);
-  sky.addColorStop(1, `rgb(${60 + next() * 60}, ${40 + next() * 40}, ${30 + next() * 40})`);
+  sky.addColorStop(0, `rgb(${20 + rand() * 30}, ${25 + rand() * 30}, ${50 + rand() * 40})`);
+  sky.addColorStop(1, `rgb(${60 + rand() * 60}, ${40 + rand() * 40}, ${30 + rand() * 40})`);
   context.fillStyle = sky;
   context.fillRect(0, 0, 1920, 1080);
 
   for (let i = 0; i < 40; i++) {
-    const width = 60 + next() * 200;
-    const height = 200 + next() * 700;
-    const x = next() * 1920;
-    const shade = 15 + next() * 40;
+    const width = 60 + rand() * 200;
+    const height = 200 + rand() * 700;
+    const x = rand() * 1920;
+    const shade = 15 + rand() * 40;
     context.fillStyle = `rgb(${shade}, ${shade}, ${shade + 10})`;
     context.fillRect(x, 1080 - height, width, height);
     for (let w = 0; w < 25; w++) {
-      context.fillStyle = chance(0.5) ? 'rgb(230, 200, 120)' : 'rgb(150, 180, 220)';
-      context.fillRect(x + next() * (width - 8), 1080 - height + next() * height, 6, 9);
+      context.fillStyle = rand() < 0.5 ? 'rgb(230, 200, 120)' : 'rgb(150, 180, 220)';
+      context.fillRect(x + rand() * (width - 8), 1080 - height + rand() * height, 6, 9);
     }
   }
 
@@ -149,6 +175,38 @@ function frame(): Canvas {
   context.arc(150, 930, 110, 0, 2 * Math.PI);
   context.fill();
   return canvas;
+}
+
+/** Otra copia con cada canal pasado por curve, como un filtro del juego o una captura HDR. */
+function toned(canvas: Canvas, curve: (value: number) => number): Canvas {
+  const copy = createCanvas(canvas.width, canvas.height);
+  const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      pixels.data[i + c] = Math.round(curve(pixels.data[i + c]!));
+    }
+  }
+
+  copy.getContext('2d').putImageData(pixels, 0, 0);
+  return copy;
+}
+
+/** La misma ficha con el icono de alerta y ByC y BOLO distintos, que es cuando se cruzaban las filas. */
+function withIcons(init: FichaImageInit, truth: Truth): { init: FichaImageInit; truth: Truth } {
+  const activeByC = 1 + Math.floor(more() * 9);
+  const bolos = (activeByC + 1 + Math.floor(more() * 9)) % 10;
+  return {
+    init: { ...init, activeByC: String(activeByC), bolos: String(bolos), alertIcons: true },
+    truth: { ...truth, activeByC, bolos },
+  };
+}
+
+/** Dónde quedan la ficha y su foto si se dibuja en (x, y) con la escala scale. */
+function placed(x: number, y: number, scale = 1): Pick<CorpusEntry, 'area' | 'photo'> {
+  return {
+    area: [x + BarLeft * scale, y, BarWidth * scale, LastPanelBottom * scale],
+    photo: [x + PhotoLeft * scale, y + PhotoTop * scale, PhotoSide * scale],
+  };
 }
 
 function write(file: string, canvas: Canvas, quality?: number): void {
@@ -177,35 +235,104 @@ function generate(): CorpusEntry[] {
         arrests: 6,
         photoLoaded: true,
       },
+      photo: [PhotoLeft, PhotoTop, PhotoSide],
     },
   ];
 
   for (let i = 1; i <= Count; i++) {
     const { init, truth } = randomFicha();
     const ficha = String(i).padStart(2, '0');
-    const add = (variant: CorpusEntry['variant'], file: string, area?: CorpusEntry['area']): void => {
-      entries.push(area === undefined ? { file, variant, ficha, truth } : { file, variant, ficha, truth, area });
+    const add = (variant: Variant, file: string, at: Pick<CorpusEntry, 'area' | 'photo'>): void => {
+      entries.push({ file, variant, ficha, truth, ...at });
     };
 
     const image = new FichaImage(init).toCanvas();
     write(`${ficha}-png.png`, image);
-    add('png', `${ficha}-png.png`);
+    add('png', `${ficha}-png.png`, placed(0, 0));
     write(`${ficha}-small.png`, scaled(image, 0.75));
-    add('small', `${ficha}-small.png`);
+    add('small', `${ficha}-small.png`, placed(0, 0, 0.75));
     write(`${ficha}-large.png`, new FichaImage({ ...init, scale: 1.5 }).toCanvas());
-    add('large', `${ficha}-large.png`);
+    add('large', `${ficha}-large.png`, placed(0, 0, 1.5));
     write(`${ficha}-jpeg.jpg`, image, 60);
-    add('jpeg', `${ficha}-jpeg.jpg`);
+    add('jpeg', `${ficha}-jpeg.jpg`, placed(0, 0));
 
     const screen = frame();
     const x = Math.floor(next() * (1920 - image.width));
     const y = Math.floor(next() * (1080 - image.height));
     screen.getContext('2d').drawImage(image, x, y);
     write(`${ficha}-frame.png`, screen);
-    add('frame', `${ficha}-frame.png`, [x + BarLeft, y, BarWidth, LastPanelBottom]);
+    add('frame', `${ficha}-frame.png`, placed(x, y));
+
+    entries.push(...hardVariants(ficha, init, truth));
   }
 
   writeFileSync(join(out, 'truth.json'), JSON.stringify({ seed: Seed, entries }, null, 2) + '\n');
+  return entries;
+}
+
+/** Las capturas con las que fallaba el OCR, de la misma ficha. Tiran todas de more. */
+function hardVariants(ficha: string, init: FichaImageInit, truth: Truth): CorpusEntry[] {
+  const entries: CorpusEntry[] = [];
+  const add = (variant: Variant, file: string, at: Partial<CorpusEntry> & Pick<CorpusEntry, 'photo'>): void => {
+    entries.push({ file, variant, ficha, truth, ...at });
+  };
+  const image = new FichaImage(init).toCanvas();
+  const alert = withIcons(init, truth);
+  const withAlert = new FichaImage(alert.init).toCanvas();
+
+  // Win+Mayús+S alrededor de la ventana, con el borde derecho a 8-78 px de los valores. Sin area:
+  // el recorte puede comerse un trozo de la barra o de la franja del título.
+  let screen = frame(more);
+  let x = 100 + Math.floor(more() * 600);
+  let y = 100 + Math.floor(more() * 450);
+  screen.getContext('2d').drawImage(withAlert, x, y);
+  const left = x + Math.round(more() * 40) - 20;
+  const top = y + Math.round(more() * 40) - 20;
+  const width = x + ValuesRight + 8 + Math.round(more() * 70) - left;
+  const height = y + LastPanelBottom + Math.round(more() * 60) - top;
+  const tight = createCanvas(width, height);
+  tight.getContext('2d').drawImage(screen, left, top, width, height, 0, 0, width, height);
+  write(`${ficha}-tight.png`, tight);
+  add('tight', `${ficha}-tight.png`, { truth: alert.truth, photo: placed(x - left, y - top).photo });
+
+  // La ventana cortada por el borde derecho de la pantalla, con 1090-1120 px a la vista.
+  screen = frame(more);
+  x = 1920 - 1090 - Math.floor(more() * 31);
+  y = Math.floor(more() * (1080 - FichaHeight));
+  screen.getContext('2d').drawImage(withAlert, x, y);
+  write(`${ficha}-edge.png`, screen);
+  add('edge', `${ficha}-edge.png`, { truth: alert.truth, ...placed(x, y), area: [x + BarLeft, y, 1920 - x - BarLeft, LastPanelBottom] });
+
+  // La vista previa de Discord en vez de la imagen: la pantalla entera reducida a 960 x 540.
+  screen = frame(more);
+  x = Math.floor(more() * (1920 - image.width));
+  y = Math.floor(more() * (1080 - image.height));
+  screen.getContext('2d').drawImage(image, x, y);
+  const half = scaled(screen, 0.5);
+  write(`${ficha}-half.png`, half);
+  add('half', `${ficha}-half.png`, placed(x / 2, y / 2, 0.5));
+  write(`${ficha}-half.jpg`, half, 60);
+  add('half-jpeg', `${ficha}-half.jpg`, placed(x / 2, y / 2, 0.5));
+
+  // Un filtro del juego o una captura HDR sobre la ventana recortada.
+  write(`${ficha}-gamma.png`, toned(image, (v) => 255 * (v / 255) ** 1.1));
+  add('tonal', `${ficha}-gamma.png`, placed(0, 0));
+  write(`${ficha}-contrast.png`, toned(image, (v) => 128 + 1.05 * (v - 128)));
+  add('tonal', `${ficha}-contrast.png`, placed(0, 0));
+
+  // El chat del juego, un recuadro oscuro y translúcido, sobre los primeros 150-400 px de la barra.
+  // Acaba 6 px por debajo de ella: la foto, el nombre y la tabla se ven enteros.
+  screen = frame(more);
+  x = 250 + Math.floor(more() * (1920 - image.width - 250));
+  y = 120 + Math.floor(more() * (1080 - image.height - 120));
+  const context = screen.getContext('2d');
+  context.drawImage(image, x, y);
+  const covered = 150 + Math.floor(more() * 251);
+  context.fillStyle = `rgba(0, 0, 0, ${(0.3 + more() * 0.4).toFixed(2)})`;
+  context.fillRect(x - 200, y - 100, 200 + BarLeft + covered, 100 + BarTop + BarHeight + 6);
+  write(`${ficha}-occluded.png`, screen);
+  add('occluded', `${ficha}-occluded.png`, placed(x, y));
+
   return entries;
 }
 

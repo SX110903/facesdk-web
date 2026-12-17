@@ -9,7 +9,7 @@ export type OcrRequest =
 
 /**
  * Lo que contesta. Las clases llegan como datos sueltos: `area` es dónde estaba la ficha en la
- * captura (null si ya venía recortada) y `reading` hay que rehacerla con FichaReading.revive.
+ * captura (null si se leyó entera) y `reading` hay que rehacerla con FichaReading.revive.
  */
 export type OcrReply =
   | { readonly type: 'progress'; readonly loaded: number; readonly total: number }

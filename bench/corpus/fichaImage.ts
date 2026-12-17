@@ -13,13 +13,18 @@ export const FichaHeight = 460;
 
 /** Donde dibuja la barra amarilla y el fondo del último panel, para comprobar locateFicha. */
 export const BarLeft = 6;
+export const BarTop = 44;
 export const BarWidth = FichaWidth - 42;
+export const BarHeight = 54;
 export const LastPanelBottom = 425;
 
 /** Donde dibuja la foto, para comprobar el recorte que va al informe. */
 export const PhotoLeft = 88;
 export const PhotoTop = 130;
 export const PhotoSide = 230;
+
+/** Donde acaban los valores de la tabla, alineados a la derecha. */
+export const ValuesRight = 1072;
 
 // El MDC usa una sans geométrica muy parecida a Inter. La fuente va con el banco para que la
 // ficha salga igual en cualquier equipo; con la que haya en el sistema el OCR cambia.
@@ -146,7 +151,7 @@ function drawFrame(context: SKRSContext2D): void {
   write(context, 'Mobile Data Computer', 8, 19, `15px ${Regular}`, Text);
 
   context.fillStyle = Amber;
-  context.fillRect(BarLeft, 44, BarWidth, 54);
+  context.fillRect(BarLeft, BarTop, BarWidth, BarHeight);
   context.fillStyle = 'rgb(70, 90, 140)';
   ellipse(context, 35, 71, 23, 23);
   write(context, 'Ficha Gubernamental', (FichaWidth - 30) / 2, 78, `20px ${Regular}`, 'rgb(40, 40, 40)', 'center');
@@ -164,17 +169,16 @@ function drawPanel(context: SKRSContext2D, top: number, bottom: number, stripe: 
 
 function drawRow(context: SKRSContext2D, y: number, label: string, value: string, withIcon: boolean): void {
   const labelX = 438;
-  const valueRight = 1072;
   const font = `13px ${SemiBold}`;
 
   // El texto se coloca por su línea base; 13 px de letra tienen la base unos 12 por debajo.
   write(context, label, labelX, y + 12, font, Text);
-  write(context, value, valueRight, y + 12, font, Text, 'right');
+  write(context, value, ValuesRight, y + 12, font, Text, 'right');
 
   if (withIcon) {
     // El triángulo rojo de alerta que el MDC pone delante de los ByC y BOLO.
     context.font = font;
-    const x = valueRight - context.measureText(value).width - 11;
+    const x = ValuesRight - context.measureText(value).width - 11;
     context.strokeStyle = Alert;
     context.lineWidth = 1.2;
     context.beginPath();

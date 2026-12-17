@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Box, OcrPage, OcrWord } from '../ocr/ocrPage';
 import { Ficha, FichaField, FichaFields, Sex } from './ficha';
 import { FichaReader } from './fichaReader';
-import { unsureReading } from './fichaReading';
+import { ReadingNote, unsureReading } from './fichaReading';
 import { MdcCapture, PageBuilder } from './mdcCapture';
 
 function expectInRange(value: number, low: number, high: number): void {
@@ -108,6 +108,23 @@ describe('FichaReader', () => {
     expect(ficha.photoLoaded).toBe(false);
     expect(ficha.sex).toBe(Sex.Female);
     expect(ficha.name).toBe('Marta Vidal');
+  });
+
+  it.each([['Edtar ficha'], ['Edltar ficna'], ['Editar Sicha'], ['Edtar fica'], ['Edta ficha']])(
+    'notices the missing photo when its text is read as %s',
+    (text) => {
+      // Lo que dio el OCR en capturas reducidas a la mitad (la vista previa de Discord) y en JPEG.
+      const page = merge(new MdcCapture({ name: 'Iker Soto' }).toPage(), new PageBuilder().text(text, 94, 125, 6));
+
+      expect(FichaReader.read(page).ficha.photoLoaded).toBe(false);
+    },
+  );
+
+  it('keeps the photo of someone whose name looks a bit like the text of a missing one', () => {
+    const ficha = FichaReader.read(new MdcCapture({ name: 'Edita Rica' }).toPage()).ficha;
+
+    expect(ficha.name).toBe('Edita Rica');
+    expect(ficha.photoLoaded).toBe(true);
   });
 
   it('understands labels read without accents', () => {
@@ -262,4 +279,90 @@ describe('FichaReader', () => {
     expect(reading.sources.has(FichaField.Sex)).toBe(false);
     expect(reading.sources.has(FichaField.Residence)).toBe(true);
   });
+
+  it.each([
+    ['3', '0', 3, 0],
+    ['7', '4', 7, 4],
+    ['0', '5', 0, 5],
+  ])('keeps ByC %s and BOLO %s apart when both alert icons come back as one tall box', (activeByC, bolos, byc, bolo) => {
+    // Lo que dio el OCR de un recorte real: los dos iconos, una «A» de 38 px que abarca las dos filas.
+    const page = new MdcCapture({ activeByC, bolos, arrests: '4' }).toPage();
+    const icon = new OcrWord('A', new Box(1031, 348, 19, 38), 82.5);
+
+    const { ficha } = FichaReader.read(new OcrPage([...page.words, icon], page.width, page.height));
+
+    expect([ficha.activeByC, ficha.bolos]).toEqual([byc, bolo]);
+  });
+
+  it.each([
+    ['44', 8, 75.3],
+    ['41', 4, 98.9],
+  ])('flags %s read in a box too narrow for two digits', (bolos, width, confidence) => {
+    const page = narrowed(new MdcCapture({ bolos }).toPage(), bolos, width, confidence);
+
+    const reading = FichaReader.read(page);
+
+    expect(reading.ficha.bolos).toBe(Number(bolos));
+    expect(reading.notes).toEqual([new ReadingNote(FichaField.Bolos, unsureReading)]);
+  });
+
+  it('trusts an 11 as wide as it is tall', () => {
+    const page = narrowed(new MdcCapture({ bolos: '11' }).toPage(), '11', 10, 99);
+
+    expect(FichaReader.read(page).notes).toEqual([]);
+  });
+
+  it('takes nothing from a capture without the table or the ficha titles', () => {
+    // El chat y el minimapa del juego: nada de eso es el nombre de la ficha.
+    const page = new PageBuilder()
+      .text('Edward Johnson dice: vamos al banco', 20, 20, 14)
+      .text('Mission Row', 300, 880, 18)
+      .text('Sinner St', 300, 905, 22)
+      .build(1920, 1080);
+
+    const reading = FichaReader.read(page);
+
+    expect(reading.missingFields).toEqual(FichaFields.all);
+    expect(reading.photo).toBeNull();
+  });
+
+  it('takes nothing from a chat that names two fields in a line', () => {
+    const page = new PageBuilder()
+      .text('Edward Johnson', 25, 108, 12)
+      .text('Lucia Cano', 25, 152, 12)
+      .text('código PLMX, 21 años', 401, 171, 16)
+      .text('Edad 23, raza caucásica', 401, 224, 15)
+      .build(1920, 1080);
+
+    expect(FichaReader.read(page).missingFields).toEqual(FichaFields.all);
+  });
+
+  it.each([['Edad 23'], ['raza caucásica'], ['Residencia: Rancho'], ['Edad: 23|Raza: caucásica']])(
+    'takes nothing from a chat with lines that look like labels (%s)',
+    (lines) => {
+      // Discord: los nombres de la barra lateral a la izquierda y los mensajes, que se repiten, en x = 400.
+      const builder = new PageBuilder().text('Edward Johnson', 24, 108, 12).text('Lucia Cano', 24, 152, 12);
+      ['te paso la ficha ahora', ...lines.split('|')].forEach((line, i) => builder.text(line, 400, 68 + i * 52, 16));
+
+      expect(FichaReader.read(builder.build(1920, 1080)).missingFields).toEqual(FichaFields.all);
+    },
+  );
+
+  it('reads the first of two fichas pasted one under the other', () => {
+    const first = new MdcCapture({ name: 'Dario Fuentes', identification: '#PLMX', caption: '#PLMX' }).toPage();
+    const second = new MdcCapture({ name: 'Ana Ruiz', identification: '#ZMHB', caption: '#ZMHB' }).toPage();
+    const below = second.words.map((w) => new OcrWord(w.text, new Box(w.bounds.x, w.bounds.y + 432, w.bounds.width, w.bounds.height)));
+
+    const reading = FichaReader.read(new OcrPage([...first.words, ...below], 1185, 864));
+
+    expect(reading.ficha.name).toBe('Dario Fuentes');
+    expect(reading.ficha.code).toBe('#PLMX');
+    expect(reading.notes).toEqual([]);
+  });
 });
+
+/** La página con el valor text en un recuadro de width x 10 px y esa confianza, como lo da el OCR. */
+function narrowed(page: OcrPage, text: string, width: number, confidence: number): OcrPage {
+  const words = page.words.map((w) => (w.text === text ? new OcrWord(text, new Box(w.bounds.right - width, w.bounds.y + 1, width, 10), confidence) : w));
+  return new OcrPage(words, page.width, page.height);
+}

@@ -15,7 +15,7 @@ export class OcrUnavailableException extends Error {
   }
 }
 
-/** Lo leído de una captura: dónde estaba la ficha (null si ya venía recortada) y qué ponía. */
+/** Lo leído de una captura: dónde estaba la ficha (null si se leyó la captura entera) y qué ponía. */
 export interface CaptureRead {
   readonly area: Box | null;
   readonly reading: FichaReading;

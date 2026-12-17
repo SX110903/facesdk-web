@@ -51,15 +51,7 @@ export class FichaReading {
    * Las filas para releer no viajan; ya no hacen falta.
    */
   static revive(data: FichaReading): FichaReading {
-    const box = (b: Box | null) => (b === null ? null : new Box(b.x, b.y, b.width, b.height));
-    return new FichaReading(
-      new Ficha(data.ficha),
-      data.doubts.map((d) => new ReadingNote(d.field, d.message)),
-      [],
-      box(data.photo),
-      new Map([...data.sources].map(([field, b]) => [field, box(b)!])),
-      box(data.captionCode),
-    );
+    return new FichaReading(new Ficha(data.ficha), data.doubts.map((d) => new ReadingNote(d.field, d.message))).withBoxesOf(data, 1);
   }
 
   get missingFields(): readonly FichaField[] {
@@ -168,6 +160,28 @@ export class FichaReading {
     return line.confidence >= trustedReread
       ? this.withDoubts(this.doubts.filter((d) => d.field !== field || !rereadClears.includes(d.message)))
       : this;
+  }
+
+  /** La misma lectura con los recuadros multiplicados por factor: de una imagen reducida a la captura. */
+  scaled(factor: number): FichaReading {
+    return new FichaReading(this.ficha, this.doubts).withBoxesOf(this, factor);
+  }
+
+  /**
+   * Marca todos los campos. Cada campo enseña solo su primera nota, así que message va detrás de
+   * las que ya tenía, que dicen más (el código distinto trae las dos lecturas). Los que faltan no
+   * la llevan: ya están marcados con que no se han podido leer.
+   */
+  withNoteOnEveryField(message: string): FichaReading {
+    const read = FichaFields.all.filter((field) => this.ficha.has(field));
+    return this.withDoubts([...this.doubts, ...read.map((field) => new ReadingNote(field, message))]);
+  }
+
+  /** Esta lectura con los recuadros de other, multiplicados por factor. Las filas para releer no se copian. */
+  private withBoxesOf(other: FichaReading, factor: number): FichaReading {
+    const box = (b: Box | null) => (b === null ? null : new Box(b.x * factor, b.y * factor, b.width * factor, b.height * factor));
+    const sources = new Map([...other.sources].map(([field, b]) => [field, box(b)!]));
+    return new FichaReading(this.ficha, this.doubts, [], box(other.photo), sources, box(other.captionCode));
   }
 
   private withDoubt(note: ReadingNote): FichaReading {
